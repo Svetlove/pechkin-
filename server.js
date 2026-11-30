@@ -24,21 +24,14 @@ if (fs.existsSync(USERS_FILE)) {
     } catch (e) { console.error("Ошибка чтения БД", e); }
 }
 
-function saveUsers() {
-    fs.writeFileSync(USERS_FILE, JSON.stringify(Object.fromEntries(users)), 'utf8');
-}
-
+function saveUsers() { fs.writeFileSync(USERS_FILE, JSON.stringify(Object.fromEntries(users)), 'utf8'); }
 const deviceBlocks = new Map();
-const onlineSockets = new Map();
 
 function isDeviceBlocked(deviceId) {
   const block = deviceBlocks.get(deviceId);
   if (!block) return false;
   if (block.blockedUntil && Date.now() < block.blockedUntil) return true;
-  if (block.blockedUntil && Date.now() >= block.blockedUntil) {
-    deviceBlocks.delete(deviceId);
-    return false;
-  }
+  if (block.blockedUntil && Date.now() >= block.blockedUntil) { deviceBlocks.delete(deviceId); return false; }
   return false;
 }
 
@@ -54,7 +47,6 @@ app.post('/register', (req, res) => {
   if (!nick || !passwordHash || !deviceId || !publicKey) return res.status(400).json({ error: 'Все поля обязательны' });
   if (!/^@[a-zA-Z0-9]{3,8}$/.test(nick)) return res.status(400).json({ error: 'Неверный формат ника' });
   if (users.has(nick)) return res.status(409).json({ error: 'Ник уже занят' });
-
   users.set(nick, { passwordHash, publicKey, deviceId, failedAttempts: 0 });
   saveUsers();
   res.json({ success: true });
@@ -72,10 +64,7 @@ app.post('/login', (req, res) => {
   } else {
     if (user.deviceId === deviceId) {
       user.failedAttempts += 1;
-      if (user.failedAttempts >= 5) {
-        users.delete(nick); saveUsers();
-        return res.status(403).json({ error: 'Аккаунт уничтожен после 5 неверных попыток' });
-      }
+      if (user.failedAttempts >= 5) { users.delete(nick); saveUsers(); return res.status(403).json({ error: 'Аккаунт уничтожен после 5 неверных попыток' }); }
       saveUsers();
       return res.status(401).json({ error: `Неверный пароль. Попытка ${user.failedAttempts}/5` });
     } else {
@@ -101,42 +90,41 @@ app.post('/burn', (req, res) => {
   res.json({ success: true });
 });
 
+function getOnlineUsers() {
+  return Array.from(io.sockets.adapter.rooms.keys()).filter(k => k.startsWith('@'));
+}
+
 io.on('connection', (socket) => {
   socket.on('auth', (data) => {
-    const { nick, deviceId } = data;
-    if (!users.has(nick)) return socket.emit('auth_error', { error: 'Пользователь не найден' });
-    onlineSockets.set(nick, socket.id);
-    socket.nick = nick;
+    if (!users.has(data.nick)) return socket.emit('auth_error', { error: 'Пользователь не найден' });
+    socket.join(data.nick);
+    socket.nick = data.nick;
     socket.emit('auth_ok');
-    
-    // Сообщаем всем, кто сейчас онлайн
-    io.emit('online_users', Array.from(onlineSockets.keys()));
+    io.emit('online_users', getOnlineUsers());
   });
 
   socket.on('add_contact', (data) => {
-    const targetSocketId = onlineSockets.get(data.target);
-    if (targetSocketId) io.to(targetSocketId).emit('contact_added', { from: socket.nick });
+    io.to(data.target).emit('contact_added', { from: socket.nick });
   });
 
   socket.on('message', (data) => {
-    const targetSocketId = onlineSockets.get(data.to);
-    if (targetSocketId) {
-      io.to(targetSocketId).emit('message', { from: socket.nick, payload: data.payload });
-    } else {
-      socket.emit('message_error', { error: `${data.to} не в сети` });
-    }
+    io.to(data.to).emit('message', { from: socket.nick, payload: data.payload });
   });
 
   socket.on('webrtc_signal', (data) => {
-    const targetSocketId = onlineSockets.get(data.to);
-    if (targetSocketId) io.to(targetSocketId).emit('webrtc_signal', { from: socket.nick, signal: data.signal });
+    io.to(data.to).emit('webrtc_signal', { from: socket.nick, signal: data.signal });
+  });
+
+  socket.on('key_mismatch', (data) => {
+    io.to(data.to).emit('key_mismatch_warning', { from: socket.nick });
   });
 
   socket.on('disconnect', () => {
     if (socket.nick) {
-        onlineSockets.delete(socket.nick);
-        // Сообщаем всем, кто вышел
-        io.emit('online_users', Array.from(onlineSockets.keys()));
+      setTimeout(() => {
+        const room = io.sockets.adapter.rooms.get(socket.nick);
+        if (!room || room.size === 0) io.emit('online_users', getOnlineUsers());
+      }, 100);
     }
   });
 });

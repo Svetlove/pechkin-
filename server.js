@@ -11,7 +11,8 @@ app.use(express.json());
 app.use(express.static(__dirname));
 
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: "*" } });
+// Увеличиваем лимит размера сообщений для передачи файлов
+const io = new Server(server, { cors: { origin: "*" }, maxHttpBufferSize: 1e7 });
 
 const USERS_FILE = path.join(__dirname, 'users.json');
 
@@ -64,12 +65,12 @@ app.post('/login', (req, res) => {
   } else {
     if (user.deviceId === deviceId) {
       user.failedAttempts += 1;
-      if (user.failedAttempts >= 5) { users.delete(nick); saveUsers(); return res.status(403).json({ error: 'Аккаунт уничтожен после 5 неверных попыток' }); }
+      if (user.failedAttempts >= 5) { users.delete(nick); saveUsers(); return res.status(403).json({ error: 'Аккаунт уничтожен' }); }
       saveUsers();
       return res.status(401).json({ error: `Неверный пароль. Попытка ${user.failedAttempts}/5` });
     } else {
       registerForeignFailed(deviceId);
-      if (isDeviceBlocked(deviceId)) return res.status(429).json({ error: 'Устройство заблокировано на 1 час' });
+      if (isDeviceBlocked(deviceId)) return res.status(429).json({ error: 'Устройство заблокировано' });
       return res.status(401).json({ error: 'Неверный пароль' });
     }
   }
@@ -111,8 +112,15 @@ io.on('connection', (socket) => {
     io.to(data.to).emit('message', { from: socket.nick, payload: data.payload });
   });
 
-  socket.on('webrtc_signal', (data) => {
-    io.to(data.to).emit('webrtc_signal', { from: socket.nick, signal: data.signal });
+  // ТРАНЗИТНЫЙ СЕРВЕР ДЛЯ ФАЙЛОВ (Сервер не хранит, а сразу пересылает)
+  socket.on('file_chunk', (data) => {
+    io.to(data.to).emit('file_chunk', { 
+        from: socket.nick, 
+        chunk: data.chunk, 
+        filename: data.filename, 
+        filetype: data.filetype, 
+        isLast: data.isLast 
+    });
   });
 
   socket.on('key_mismatch', (data) => {

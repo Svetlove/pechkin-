@@ -12,17 +12,20 @@ const io = new Server(server, {
 
 app.use(express.json());
 
+// --- БАЗА ПОЛЬЗОВАТЕЛЕЙ ---
 const USERS_FILE = path.join(__dirname, 'users.json');
 let users = {}; 
 if (fs.existsSync(USERS_FILE)) {
     try { users = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8')); } catch (e) {}
 }
-function saveUsers() { fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2)); }
+function saveUsers() { 
+    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2)); 
+}
 
-const onlineUsers = {}; 
-const offlineMessages = {}; 
-const blockedDevices = {}; 
-const foreignAttempts = {};
+const onlineUsers = {};      // nickname -> socketId
+const offlineMessages = {};  // nickname -> [messages]
+const blockedDevices = {};   // deviceId -> timestamp
+const foreignAttempts = {};  // deviceId -> { nickname: count }
 
 function isDeviceBlocked(deviceId) {
     if (blockedDevices[deviceId] && blockedDevices[deviceId] > Date.now()) return true;
@@ -31,6 +34,12 @@ function isDeviceBlocked(deviceId) {
 }
 
 // --- HTTP API ---
+
+// Проверка статуса сервера (чтобы в браузере не было ошибки)
+app.get('/', (req, res) => {
+    res.send('🔥 Сервер Печкин (с VoIP) успешно работает! Это API для мессенджера.');
+});
+
 app.post('/register', (req, res) => {
     const { nickname, passwordHash, publicKey, deviceId } = req.body;
     if (!nickname || !passwordHash || !publicKey || !deviceId) return res.status(400).json({ error: "Все поля обязательны" });
@@ -80,7 +89,7 @@ app.post('/login', (req, res) => {
     res.json({ success: true, nickname: nickname });
 });
 
-// --- WEBSOCKET ---
+// --- WEBSOCKET (СЕТЬ) ---
 io.on('connection', (socket) => {
     let currentNickname = null;
 
@@ -91,7 +100,7 @@ io.on('connection', (socket) => {
         currentNickname = nickname;
         onlineUsers[currentNickname] = socket.id;
         
-        // Отдаем офлайн сообщения и пропущенные звонки
+        // Отдаем накопленные офлайн-сообщения
         if (offlineMessages[currentNickname] && offlineMessages[currentNickname].length > 0) {
             offlineMessages[currentNickname].forEach(msg => socket.emit('message', msg));
             delete offlineMessages[currentNickname];
@@ -106,7 +115,7 @@ io.on('connection', (socket) => {
         } else {
             if (!offlineMessages[data.to]) offlineMessages[data.to] = [];
             offlineMessages[data.to].push(data);
-            if (offlineMessages[data.to].length > 100) offlineMessages[data.to].shift();
+            if (offlineMessages[data.to].length > 100) offlineMessages[data.to].shift(); // Лимит 100 сообщений
         }
     });
 
@@ -150,4 +159,4 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`🔥 Сервер Печкин (с VoIP) запущен на порту ${PORT}`));
+server.listen(PORT, () => console.log(`🔥 Сервер Печкин запущен на порту ${PORT}`));

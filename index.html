@@ -8,7 +8,6 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#111111">
     
-    <!-- Socket.io -->
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
     
     <style>
@@ -82,7 +81,7 @@
         .btn-burn { width: 100%; padding: 15px; background-color: #8b0000; border: none; border-radius: 10px; color: #fff; font-size: 16px; text-align: center; margin-top: 30px; cursor: pointer; font-weight: bold; }
         .btn-burn:active { background-color: #5c0000; }
 
-        /* 6. ЭКРАНЫ ЗВОНКОВ */
+        /* 6. ЗВОНКИ */
         .call-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(17, 17, 17, 0.95); z-index: 999; display: none; flex-direction: column; align-items: center; justify-content: center; font-family: -apple-system, sans-serif; }
         .call-overlay.active { display: flex; }
         .call-avatar { width: 100px; height: 100px; background-color: var(--fire1); border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-size: 40px; font-weight: bold; margin-bottom: 20px; }
@@ -99,7 +98,7 @@
 </head>
 <body>
 
-    <!-- Скрытый плеер для звука (Критично для iOS) -->
+    <!-- Скрытый плеер для звука -->
     <audio id="remoteAudio" autoplay></audio>
 
     <!-- 1. ФЕЙКОВЫЙ ЭКРАН -->
@@ -163,7 +162,7 @@
         <button class="btn-burn" onclick="burnEverything()">🔥 ВСЁ В ТОПКУ (Сжечь всё)</button>
     </div>
 
-    <!-- 6. ЭКРАНЫ ЗВОНКОВ -->
+    <!-- 6. ЗВОНКИ -->
     <div class="call-overlay" id="incoming-call-screen">
         <div class="call-avatar" id="incoming-avatar">?</div>
         <div class="call-name" id="incoming-name">@user</div>
@@ -186,16 +185,23 @@
 
     <script>
         // ==========================================
-        // 1. УМНОЕ ОПРЕДЕЛЕНИЕ СЕРВЕРА И ПЕРЕМЕННЫЕ
+        // ГЛОБАЛЬНЫЙ ПЕРЕХВАТ ОШИБОК (Чтобы не было черного экрана)
         // ==========================================
-       const SERVER_URL = window.location.origin;
+        window.onerror = function(msg, url, line) {
+            alert("Ошибка JS: " + msg + "\nСтрока: " + line);
+            return false;
+        };
 
+        // ==========================================
+        // 1. НАСТРОЙКИ И ПЕРЕМЕННЫЕ
+        // ==========================================
+        const SERVER_URL = window.location.origin; // Автоматически берет адрес сервера
         let socket;
         let currentUser = null;
         let currentChatUser = null;
         let localContacts = [];
 
-        // WebRTC переменные
+        // WebRTC
         let peerConnection = null;
         let localStream = null;
         let incomingCallData = null;
@@ -203,7 +209,7 @@
         let callTimerInterval = null;
         let callSeconds = 0;
         let isMuted = false;
-        let iceCandidatesQueue = []; // Очередь для решения проблем с сетью
+        let iceCandidatesQueue = [];
 
         const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
@@ -222,10 +228,18 @@
                 historyStore.createIndex('chatId', 'chatId', { unique: false });
             }
         };
-        request.onsuccess = function(event) { db = event.target.result; checkSession(); };
+        request.onsuccess = function(event) { 
+            db = event.target.result; 
+            checkSession(); // Проверяем сессию только когда БД загрузилась
+        };
+        request.onerror = function(event) {
+            console.error("Ошибка IndexedDB:", event.target.error);
+        };
 
+        // Защищенные функции работы с БД
         function saveToDB(storeName, key, value) {
             return new Promise((resolve, reject) => {
+                if (!db) return reject("БД не готова");
                 const tx = db.transaction([storeName], "readwrite");
                 const store = tx.objectStore(storeName);
                 let req = store.keyPath === 'msgId' ? store.put(value) : store.put({ id: key, data: value });
@@ -234,6 +248,7 @@
         }
         function getFromDB(storeName, key) {
             return new Promise((resolve, reject) => {
+                if (!db) return reject("БД не готова");
                 const req = db.transaction([storeName], "readonly").objectStore(storeName).get(key);
                 req.onsuccess = () => resolve(req.result ? (req.result.data || req.result) : null); 
                 req.onerror = () => reject(req.error);
@@ -241,18 +256,21 @@
         }
         function getAllFromDB(storeName) {
             return new Promise((resolve, reject) => {
+                if (!db) return reject("БД не готова");
                 const req = db.transaction([storeName], "readonly").objectStore(storeName).getAll();
                 req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
             });
         }
         function getHistoryFromDB(chatId) {
             return new Promise((resolve, reject) => {
+                if (!db) return reject("БД не готова");
                 const req = db.transaction(["history"], "readonly").objectStore("history").index("chatId").getAll(chatId);
                 req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
             });
         }
         function clearAllDB() {
             return new Promise((resolve, reject) => {
+                if (!db) return reject("БД не готова");
                 const tx = db.transaction(["vault", "chats", "history"], "readwrite");
                 tx.objectStore("vault").clear(); tx.objectStore("chats").clear(); tx.objectStore("history").clear();
                 tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
@@ -270,7 +288,10 @@
 
         document.getElementById('secretBtn').addEventListener('click', () => {
             fakeScreen.style.opacity = '0';
-            setTimeout(() => { fakeScreen.style.display = 'none'; checkSession(); }, 500);
+            setTimeout(() => { 
+                fakeScreen.style.display = 'none'; 
+                checkSession(); 
+            }, 500);
         });
 
         // ==========================================
@@ -288,18 +309,19 @@
             document.getElementById('loginBtn').disabled = true;
 
             try {
-                const passwordHash = btoa(pass); 
+                // Замена btoa на encodeURIComponent (чтобы не было ошибок с русским паролем)
+                const passwordHash = encodeURIComponent(pass); 
                 const deviceId = localStorage.getItem('deviceId') || 'dev_' + Math.random().toString(36).substr(2, 9);
                 localStorage.setItem('deviceId', deviceId);
 
-                // Сначала пробуем войти (логин)
+                // Стучимся на сервер
                 let response = await fetch(SERVER_URL + '/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ nickname: user, passwordHash, deviceId })
                 });
 
-                // Если пользователя нет - регистрируем
+                // Если 404 - регистрируем
                 if (response.status === 404) {
                     response = await fetch(SERVER_URL + '/register', {
                         method: 'POST',
@@ -308,11 +330,11 @@
                     });
                     if (!response.ok) {
                         const err = await response.json();
-                        throw new Error(err.error);
+                        throw new Error(err.error || "Ошибка регистрации");
                     }
                 } else if (!response.ok) {
                     const err = await response.json();
-                    throw new Error(err.error);
+                    throw new Error(err.error || "Ошибка входа");
                 }
 
                 await saveToDB('vault', 'user_nick', user);
@@ -327,10 +349,21 @@
         }
 
         async function checkSession() {
-            const token = await getFromDB('vault', 'session_token');
-            const nick = await getFromDB('vault', 'user_nick');
-            if (token && nick) enterApp(nick);
-            else authScreen.classList.add('active');
+            try {
+                const token = await getFromDB('vault', 'session_token');
+                const nick = await getFromDB('vault', 'user_nick');
+                
+                if (token && nick) {
+                    enterApp(nick);
+                } else {
+                    // Если сессии нет, показываем экран входа
+                    authScreen.classList.add('active');
+                }
+            } catch (e) {
+                console.log("Ошибка проверки сессии:", e);
+                // Принудительно показываем экран входа, даже если БД глючит
+                authScreen.classList.add('active');
+            }
         }
 
         async function enterApp(nick) {
@@ -346,16 +379,15 @@
         }
 
         function initSocket() {
+            if (socket) socket.disconnect();
             socket = io(SERVER_URL);
 
             socket.on('connect', () => {
-                console.log("Подключено к серверу");
                 socket.emit('auth', { nickname: currentUser });
             });
 
             socket.on('message', (data) => handleIncomingMessage(data));
 
-            // --- ОБРАБОТКА ЗВОНКОВ ---
             socket.on('call-request', (data) => {
                 incomingCallData = data;
                 document.getElementById('incoming-name').innerText = data.from;
@@ -400,8 +432,10 @@
         // 5. ЛОГИКА ЧАТА
         // ==========================================
         async function loadContacts() {
-            localContacts = await getAllFromDB('chats') || [];
-            renderContacts();
+            try {
+                localContacts = await getAllFromDB('chats') || [];
+                renderContacts();
+            } catch(e) { console.log(e); }
         }
 
         function renderContacts() {
@@ -437,25 +471,21 @@
             document.getElementById('chat-header-name').innerText = nickname;
             chatView.classList.add('active');
             
-            const messages = await getHistoryFromDB(nickname);
-            const container = document.getElementById('chatMessages');
-            container.innerHTML = '';
-            
-            messages.sort((a,b) => a.timestamp - b.timestamp).forEach(msg => {
-                renderMessageUI(msg, msg.from === currentUser);
-            });
-            
-            setTimeout(() => { container.scrollTop = container.scrollHeight; }, 50);
+            try {
+                const messages = await getHistoryFromDB(nickname);
+                const container = document.getElementById('chatMessages');
+                container.innerHTML = '';
+                
+                messages.sort((a,b) => a.timestamp - b.timestamp).forEach(msg => {
+                    renderMessageUI(msg, msg.from === currentUser);
+                });
+                
+                setTimeout(() => { container.scrollTop = container.scrollHeight; }, 50);
+            } catch(e) { console.log(e); }
         }
 
-        function closeChat() { 
-            chatView.classList.remove('active'); 
-            currentChatUser = null;
-        }
-
-        function handleEnter(event) { 
-            if (event.key === 'Enter') sendMessage(); 
-        }
+        function closeChat() { chatView.classList.remove('active'); currentChatUser = null; }
+        function handleEnter(event) { if (event.key === 'Enter') sendMessage(); }
 
         async function sendMessage() {
             const input = document.getElementById('msgInput');
@@ -463,12 +493,8 @@
             if (!text || !currentChatUser) return;
 
             const msgData = {
-                to: currentChatUser,
-                from: currentUser,
-                text: text,
-                type: 'text',
-                timestamp: Date.now(),
-                msgId: Date.now().toString() + Math.random()
+                to: currentChatUser, from: currentUser, text: text, type: 'text',
+                timestamp: Date.now(), msgId: Date.now().toString() + Math.random()
             };
 
             await saveToDB('history', null, { ...msgData, chatId: currentChatUser });
@@ -480,7 +506,6 @@
 
         async function handleIncomingMessage(data) {
             await saveToDB('history', null, { ...data, chatId: data.from });
-            
             if (currentChatUser === data.from) {
                 renderMessageUI(data, false);
             } else {
@@ -499,7 +524,6 @@
                 div.className = `msg-bubble ${isMe ? 'msg-out' : 'msg-in'}`;
                 div.innerText = msg.text;
             }
-            
             container.appendChild(div);
             container.scrollTop = container.scrollHeight;
         }
@@ -507,34 +531,28 @@
         function handleFileSelect(event) {
             const file = event.target.files[0];
             if (!file || !currentChatUser) return;
-            
-            const msgData = { 
-                to: currentChatUser, from: currentUser, 
-                text: `📄 Файл: ${file.name}`, type: 'file', timestamp: Date.now() 
-            };
+            const msgData = { to: currentChatUser, from: currentUser, text: `📄 Файл: ${file.name}`, type: 'file', timestamp: Date.now() };
             saveToDB('history', null, { ...msgData, chatId: currentChatUser });
             renderMessageUI(msgData, true);
             event.target.value = '';
         }
 
         // ==========================================
-        // 6. ЗВОНКИ (WebRTC)
+        // 6. ЗВОНКИ
         // ==========================================
         async function setupWebRTC() {
             try {
                 localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
             } catch (err) {
-                alert("Нет доступа к микрофону!");
+                alert("Нет доступа к микрофону! Разрешите доступ.");
                 throw err;
             }
 
             peerConnection = new RTCPeerConnection(rtcConfig);
-            
             localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
 
             peerConnection.ontrack = (event) => {
-                const remoteAudio = document.getElementById('remoteAudio');
-                remoteAudio.srcObject = event.streams[0];
+                document.getElementById('remoteAudio').srcObject = event.streams[0];
             };
 
             peerConnection.onicecandidate = (event) => {
@@ -665,7 +683,7 @@
         }
 
         // ==========================================
-        // 7. НАСТРОЙКИ И СЖИГАНИЕ
+        // 7. НАСТРОЙКИ
         // ==========================================
         function openSettings() { settingsView.classList.add('active'); }
         function closeSettings() { settingsView.classList.remove('active'); }

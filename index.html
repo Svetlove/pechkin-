@@ -24,7 +24,7 @@
             height: 100dvh; display: flex; flex-direction: column; overflow: hidden; position: fixed; width: 100%;
         }
 
-        /* ФЕЙКОВЫЙ ЭКРАН (Улучшенный) */
+        /* ФЕЙКОВЫЙ ЭКРАН */
         #fake-screen { 
             flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; 
             position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
@@ -52,18 +52,10 @@
         .digital-value { font-size: 24px; color: #00ff00; text-shadow: 0 0 10px rgba(0,255,0,0.5); font-weight: bold; }
         .digital-value.warn { color: #ff8c00; text-shadow: 0 0 10px rgba(255,140,0,0.5); }
 
-        /* НЕВИДИМАЯ КНОПКА В ПРАВОМ НИЖНЕМ УГЛУ */
-        #secretBtn {
-            position: absolute; bottom: 0; right: 0; width: 30px; height: 30px; 
-            opacity: 0.01; z-index: 101; cursor: pointer;
-        }
+        #secretBtn { position: absolute; bottom: 0; right: 0; width: 30px; height: 30px; opacity: 0.01; z-index: 101; cursor: pointer; }
 
         /* АВТОРИЗАЦИЯ */
-        #auth-screen { 
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
-            background-color: var(--app-bg); display: none; flex-direction: column; 
-            align-items: center; justify-content: center; padding: 20px; padding-top: var(--safe-top); opacity: 0; transition: opacity 0.3s; z-index: 90; 
-        }
+        #auth-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; padding-top: var(--safe-top); opacity: 0; transition: opacity 0.3s; z-index: 90; }
         #auth-screen.active { display: flex; opacity: 1; }
         .auth-logo { font-size: 40px; margin-bottom: 10px; }
         .auth-title { font-size: 24px; color: #fff; margin-bottom: 30px; font-weight: bold; }
@@ -108,7 +100,19 @@
         .chat-header-info { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; }
         .chat-typing { font-size: 12px; color: var(--fire1); height: 15px; display: none; }
         
-        .chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 8px; }
+        .chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+        
+        /* Кнопка вниз */
+        #scroll-bottom-btn {
+            position: absolute; bottom: 20px; right: 20px; width: 45px; height: 45px;
+            background-color: var(--app-header); color: var(--fire1); border-radius: 50%;
+            display: none; justify-content: center; align-items: center; font-size: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5); cursor: pointer; z-index: 15;
+        }
+        #scroll-bottom-btn.active { display: flex; }
+
+        .msg-date { background-color: rgba(23, 33, 43, 0.8); color: #708499; padding: 3px 12px; border-radius: 10px; font-size: 12px; align-self: center; margin: 10px 0; font-weight: 500; }
+        
         .msg-bubble { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 15px; line-height: 1.4; word-wrap: break-word; position: relative; display: flex; flex-direction: column; transition: transform 0.2s; touch-action: pan-y; }
         .msg-in { background-color: var(--app-msg-in); color: #fff; align-self: flex-start; border-bottom-left-radius: 4px; }
         .msg-out { background-color: var(--app-msg-out); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
@@ -116,11 +120,12 @@
         
         .msg-quote { font-size: 13px; color: #64b5f6; border-left: 3px solid #64b5f6; padding-left: 8px; margin-bottom: 5px; background: rgba(100,181,246,0.1); border-radius: 2px; }
         .msg-text { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
-        .msg-time { font-size: 11px; color: #708499; white-space: nowrap; }
-        .msg-tick { font-size: 12px; margin-left: 4px; }
+        .msg-time { font-size: 11px; color: #708499; white-space: nowrap; display: flex; align-items: center; }
+        
+        /* Идеальные галочки */
+        .msg-tick { font-size: 14px; margin-left: 4px; color: #708499; letter-spacing: -2px; font-family: Arial, sans-serif; }
         .msg-tick.read { color: #64b5f6; }
 
-        /* ОТВЕТ НА СООБЩЕНИЕ */
         .reply-preview { display: none; padding: 10px 15px; background-color: var(--app-header); border-top: 1px solid #101921; align-items: center; justify-content: space-between; }
         .reply-preview.active { display: flex; }
         .reply-content { flex: 1; border-left: 3px solid var(--fire1); padding-left: 10px; overflow: hidden; }
@@ -152,13 +157,19 @@
         
         /* ВИДЕО */
         #remoteVideo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: none; }
-        #localVideo { position: absolute; top: calc(20px + var(--safe-top)); right: 20px; width: 100px; height: 150px; object-fit: cover; background: #000; border-radius: 10px; z-index: 2; border: 2px solid #333; display: none; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        /* ЗЕРКАЛЬНОЕ ОТОБРАЖЕНИЕ */
+        #localVideo { 
+            position: absolute; top: calc(20px + var(--safe-top)); right: 20px; width: 100px; height: 150px; 
+            object-fit: cover; background: #000; border-radius: 10px; z-index: 2; border: 2px solid #333; 
+            display: none; box-shadow: 0 4px 10px rgba(0,0,0,0.5); 
+            transform: scaleX(-1); /* ЗЕРКАЛО */
+        }
         
         .call-ui { z-index: 10; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; justify-content: flex-end; padding-bottom: 50px; background: linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, transparent 20%, transparent 80%, rgba(0,0,0,0.8) 100%); }
         .call-info-top { position: absolute; top: calc(40px + var(--safe-top)); display: flex; flex-direction: column; align-items: center; width: 100%; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
         
-        .call-actions { display: flex; gap: 30px; z-index: 10; }
-        .call-btn { width: 70px; height: 70px; border-radius: 50%; border: none; font-size: 30px; display: flex; justify-content: center; align-items: center; cursor: pointer; color: white; }
+        .call-actions { display: flex; gap: 20px; z-index: 10; }
+        .call-btn { width: 65px; height: 65px; border-radius: 50%; border: none; font-size: 26px; display: flex; justify-content: center; align-items: center; cursor: pointer; color: white; }
         .btn-call-accept { background-color: #31a24c; }
         .btn-call-decline { background-color: #E53935; }
         .btn-call-mute { background-color: #2b5278; }
@@ -167,9 +178,9 @@
 </head>
 <body>
 
-    <audio id="remoteAudio" autoplay></audio>
+    <audio id="remoteAudio" autoplay playsinline></audio>
 
-    <!-- 1. ФЕЙКОВЫЙ ЭКРАН (Невидимая кнопка в правом нижнем углу) -->
+    <!-- 1. ФЕЙКОВЫЙ ЭКРАН -->
     <div id="fake-screen">
         <div class="oven-window">
             <div class="fire"></div>
@@ -188,7 +199,6 @@
                 <div class="digital-value" style="font-size: 16px; padding-top: 5px;">NORMAL</div>
             </div>
         </div>
-        <!-- КНОПКА ВХОДА -->
         <div id="secretBtn"></div>
     </div>
 
@@ -226,7 +236,10 @@
                 <button class="header-btn" onclick="deleteChat()">🗑️</button>
             </div>
         </div>
-        <div class="chat-messages" id="chatMessages"></div>
+        
+        <div class="chat-messages" id="chatMessages" onscroll="handleScroll()">
+            <div id="scroll-bottom-btn" onclick="scrollToBottom()">⬇</div>
+        </div>
         
         <div class="reply-preview" id="reply-preview">
             <div class="reply-content">
@@ -279,18 +292,16 @@
                 <div class="call-timer" id="call-timer">Вызов...</div>
             </div>
             <div class="call-actions" style="margin-bottom: 30px;">
+                <button class="call-btn btn-call-mute" id="speaker-btn" onclick="toggleSpeaker()" style="background-color: #31a24c;">🔊</button>
                 <button class="call-btn btn-call-mute" id="mute-btn" onclick="toggleMute()">🎤</button>
-                <button class="call-btn btn-call-mute" id="cam-btn" onclick="toggleCam()" style="display: flex;">📹</button>
+                <button class="call-btn btn-call-mute" id="cam-btn" onclick="toggleCam()">📹</button>
                 <button class="call-btn btn-call-decline" onclick="endCall()">✖</button>
             </div>
         </div>
     </div>
 
     <script>
-        window.onerror = function(msg, url, line) {
-            console.error("JS Error: ", msg, line);
-            return false;
-        };
+        window.onerror = function(msg, url, line) { console.error("JS Error: ", msg, line); return false; };
 
         const SERVER_URL = window.location.origin;
         let socket;
@@ -304,7 +315,7 @@
         let typingTimeout = null;
         let isTyping = false;
 
-        // WebRTC (Звонки и Видео)
+        // WebRTC
         let peerConnection = null;
         let localStream = null;
         let incomingCallData = null;
@@ -313,6 +324,7 @@
         let callSeconds = 0;
         let isMuted = false;
         let isCamOff = false;
+        let isSpeakerOn = true;
         let iceCandidatesQueue = [];
         const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
@@ -327,14 +339,10 @@
 
         function playMsgSound() {
             if (localStorage.getItem('muted') === 'true' || !audioCtx) return;
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
             osc.connect(gain); gain.connect(audioCtx.destination);
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
-            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.type = 'sine'; osc.frequency.setValueAtTime(800, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
             osc.start(); osc.stop(audioCtx.currentTime + 0.1);
         }
 
@@ -343,27 +351,20 @@
             stopRingtone();
             const playBeep = () => {
                 if (!audioCtx) return;
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
+                const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
                 osc.connect(gain); gain.connect(audioCtx.destination);
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(440, audioCtx.currentTime);
-                gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
-                gain.gain.setValueAtTime(0.4, audioCtx.currentTime + 0.4);
-                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.4, audioCtx.currentTime); gain.gain.setValueAtTime(0.4, audioCtx.currentTime + 0.4); gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
                 osc.start(); osc.stop(audioCtx.currentTime + 0.5);
             };
-            playBeep();
-            ringtoneInterval = setInterval(playBeep, 1500);
+            playBeep(); ringtoneInterval = setInterval(playBeep, 1500);
         }
 
-        function stopRingtone() {
-            if (ringtoneInterval) { clearInterval(ringtoneInterval); ringtoneInterval = null; }
-        }
+        function stopRingtone() { if (ringtoneInterval) { clearInterval(ringtoneInterval); ringtoneInterval = null; } }
 
         // БАЗА ДАННЫХ
         let db;
-        const request = indexedDB.open("PechkinDB", 5); // Обновили до 5!
+        const request = indexedDB.open("PechkinDB", 5); 
         
         request.onupgradeneeded = function(event) {
             db = event.target.result;
@@ -380,8 +381,7 @@
         function saveToDB(storeName, key, value) {
             return new Promise((resolve, reject) => {
                 if (!db) return reject(new Error("База данных не готова"));
-                const tx = db.transaction([storeName], "readwrite");
-                const store = tx.objectStore(storeName);
+                const tx = db.transaction([storeName], "readwrite"); const store = tx.objectStore(storeName);
                 let req = store.keyPath === 'msgId' ? store.put(value) : store.put({ id: key, data: value });
                 req.onsuccess = () => resolve(); req.onerror = () => reject(req.error);
             });
@@ -390,8 +390,7 @@
             return new Promise((resolve, reject) => {
                 if (!db) return reject(new Error("База данных не готова"));
                 const req = db.transaction([storeName], "readonly").objectStore(storeName).get(key);
-                req.onsuccess = () => resolve(req.result ? (req.result.data || req.result) : null); 
-                req.onerror = () => reject(req.error);
+                req.onsuccess = () => resolve(req.result ? (req.result.data || req.result) : null); req.onerror = () => reject(req.error);
             });
         }
         function getAllFromDB(storeName) {
@@ -435,8 +434,18 @@
         function getAvatarColor(nick) {
             let hash = 0;
             for (let i = 0; i < nick.length; i++) hash = nick.charCodeAt(i) + ((hash << 5) - hash);
-            const h = hash % 360;
-            return `hsl(${h}, 50%, 40%)`;
+            return `hsl(${hash % 360}, 50%, 40%)`;
+        }
+
+        function formatDate(timestamp) {
+            const d = new Date(timestamp);
+            const today = new Date();
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            
+            if (d.toDateString() === today.toDateString()) return "Сегодня";
+            if (d.toDateString() === yesterday.toDateString()) return "Вчера";
+            return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
         }
 
         // UI
@@ -447,8 +456,7 @@
         const settingsView = document.getElementById('settings-view');
 
         document.getElementById('secretBtn').addEventListener('click', () => {
-            initAudio();
-            fakeScreen.style.opacity = '0';
+            initAudio(); fakeScreen.style.opacity = '0';
             setTimeout(() => { fakeScreen.style.display = 'none'; checkSession(); }, 800);
         });
 
@@ -461,8 +469,7 @@
             if(!regex.test(user)) return alert("Ник от 3 до 8 символов, латиница/цифры, начинается с @!");
             if(pass.length < 4) return alert("Пароль от 4 символов!");
 
-            document.getElementById('loginBtn').innerText = "Подключение...";
-            document.getElementById('loginBtn').disabled = true;
+            document.getElementById('loginBtn').innerText = "Подключение..."; document.getElementById('loginBtn').disabled = true;
 
             try {
                 const passwordHash = await hashPassword(pass); 
@@ -479,22 +486,14 @@
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ nickname: user, passwordHash, publicKey: 'dummy_pub_key', deviceId })
                     });
-                    if (!response.ok) {
-                        const err = await response.json();
-                        throw new Error(err.error || "Ошибка регистрации");
-                    }
-                } else if (!response.ok) {
-                    const err = await response.json();
-                    throw new Error(err.error || "Ошибка входа");
-                }
+                    if (!response.ok) { const err = await response.json(); throw new Error(err.error || "Ошибка регистрации"); }
+                } else if (!response.ok) { const err = await response.json(); throw new Error(err.error || "Ошибка входа"); }
 
-                await saveToDB('vault', 'user_nick', user);
-                await saveToDB('vault', 'session_token', 'active_' + Date.now());
+                await saveToDB('vault', 'user_nick', user); await saveToDB('vault', 'session_token', 'active_' + Date.now());
                 enterApp(user);
             } catch (e) {
                 alert("Ошибка: " + (e.message || e));
-                document.getElementById('loginBtn').innerText = "Войти в топку";
-                document.getElementById('loginBtn').disabled = false;
+                document.getElementById('loginBtn').innerText = "Войти в топку"; document.getElementById('loginBtn').disabled = false;
             }
         }
 
@@ -509,16 +508,12 @@
 
         async function enterApp(nick) {
             currentUser = nick;
-            authScreen.classList.remove('active');
-            appScreen.classList.add('active');
-            
+            authScreen.classList.remove('active'); appScreen.classList.add('active');
             document.getElementById('settings-nick').innerText = nick;
             document.getElementById('settings-avatar').innerText = nick.charAt(1).toUpperCase();
             document.getElementById('settings-avatar').style.background = getAvatarColor(nick);
 
-            updateMuteBtn();
-            await loadContacts();
-            initSocket();
+            updateMuteBtn(); await loadContacts(); initSocket();
         }
 
         function updateMuteBtn() {
@@ -529,8 +524,7 @@
 
         function toggleGlobalMute() {
             const isMuted = localStorage.getItem('muted') === 'true';
-            localStorage.setItem('muted', !isMuted);
-            updateMuteBtn();
+            localStorage.setItem('muted', !isMuted); updateMuteBtn();
         }
 
         function initSocket() {
@@ -538,11 +532,7 @@
             socket = io(SERVER_URL);
 
             socket.on('connect', () => socket.emit('auth', { nickname: currentUser }));
-            
-            socket.on('online_users', (users) => {
-                onlineUsers = users;
-                renderContacts();
-            });
+            socket.on('online_users', (users) => { onlineUsers = users; renderContacts(); });
 
             socket.on('typing', (data) => {
                 if (currentChatUser === data.from) {
@@ -561,8 +551,10 @@
             
             socket.on('messages_read', (data) => {
                 if (currentChatUser === data.by) {
-                    const ticks = document.querySelectorAll('.msg-out .msg-tick');
-                    ticks.forEach(t => { t.innerText = '✓✓'; t.classList.add('read'); });
+                    document.querySelectorAll('.msg-out .msg-tick').forEach(t => { 
+                        t.innerText = '✓✓'; 
+                        t.classList.add('read'); 
+                    });
                 }
             });
 
@@ -613,6 +605,9 @@
                         await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)).catch(e => console.log(e));
                     }
                 }
+                // Принудительно запускаем видео/аудио после клика (для iOS)
+                document.getElementById('remoteAudio').play().catch(e=>console.log(e));
+                document.getElementById('remoteVideo').play().catch(e=>console.log(e));
                 startCallTimer();
             });
 
@@ -632,10 +627,7 @@
         }
 
         async function loadContacts() {
-            try {
-                localContacts = await getAllFromDB('chats') || [];
-                renderContacts();
-            } catch(e) { console.log(e); }
+            try { localContacts = await getAllFromDB('chats') || []; renderContacts(); } catch(e) { console.log(e); }
         }
 
         async function renderContacts() {
@@ -646,8 +638,7 @@
             for (let c of localContacts) {
                 const isOnline = onlineUsers.includes(c.id);
                 const history = await getHistoryFromDB(c.id);
-                let lastMsgText = "Нет сообщений";
-                let lastMsgTime = "";
+                let lastMsgText = "Нет сообщений"; let lastMsgTime = "";
                 
                 if (history.length > 0) {
                     history.sort((a,b) => a.timestamp - b.timestamp);
@@ -659,8 +650,7 @@
 
                 const unread = unreadCounts[c.id] || 0;
                 const div = document.createElement('div');
-                div.className = 'contact-item';
-                div.onclick = () => openChat(c.id);
+                div.className = 'contact-item'; div.onclick = () => openChat(c.id);
                 div.innerHTML = `
                     <div class="contact-avatar" style="background: ${getAvatarColor(c.id)}">
                         ${c.id.charAt(1).toUpperCase()}
@@ -687,18 +677,14 @@
                 if (nick === currentUser) return alert("Это ваш ник!");
                 await saveToDB('chats', nick, { id: nick, addedAt: Date.now() });
                 await loadContacts();
-            } else {
-                alert("Неверный формат ника!");
-            }
+            } else { alert("Неверный формат ника!"); }
         }
 
         async function openChat(nickname) {
             currentChatUser = nickname;
             document.getElementById('chat-header-name').innerText = nickname;
             chatView.classList.add('active');
-            
-            unreadCounts[nickname] = 0;
-            renderContacts(); // Сбрасываем бейдж
+            unreadCounts[nickname] = 0; renderContacts(); 
             
             if (socket) socket.emit('mark_read', { to: nickname });
             
@@ -707,7 +693,14 @@
                 const container = document.getElementById('chatMessages');
                 container.innerHTML = '';
                 
+                let lastDate = "";
                 messages.sort((a,b) => a.timestamp - b.timestamp).forEach(msg => {
+                    const msgDate = formatDate(msg.timestamp);
+                    if (msgDate !== lastDate) {
+                        const dateDiv = document.createElement('div');
+                        dateDiv.className = 'msg-date'; dateDiv.innerText = msgDate;
+                        container.appendChild(dateDiv); lastDate = msgDate;
+                    }
                     renderMessageUI(msg, msg.from === currentUser);
                 });
                 
@@ -717,43 +710,36 @@
 
         function closeChat() { chatView.classList.remove('active'); currentChatUser = null; cancelReply(); }
         function handleEnter(event) { if (event.key === 'Enter') sendMessage(); }
+        function handleScroll() {
+            const container = document.getElementById('chatMessages');
+            const btn = document.getElementById('scroll-bottom-btn');
+            if (container.scrollHeight - container.scrollTop - container.clientHeight > 200) btn.classList.add('active');
+            else btn.classList.remove('active');
+        }
+        function scrollToBottom() {
+            const container = document.getElementById('chatMessages');
+            container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        }
 
         function handleTyping() {
             if (!currentChatUser) return;
-            if (!isTyping) {
-                isTyping = true;
-                socket.emit('typing', { to: currentChatUser });
-            }
+            if (!isTyping) { isTyping = true; socket.emit('typing', { to: currentChatUser }); }
             clearTimeout(window.typingTimer);
-            window.typingTimer = setTimeout(() => {
-                isTyping = false;
-                socket.emit('stop_typing', { to: currentChatUser });
-            }, 2000);
+            window.typingTimer = setTimeout(() => { isTyping = false; socket.emit('stop_typing', { to: currentChatUser }); }, 2000);
         }
 
-        // Свайп для ответа
-        let touchStartX = 0;
-        let touchCurrentMsg = null;
+        // Свайп
+        let touchStartX = 0; let touchCurrentMsg = null;
         function setupSwipe(el, msgData) {
-            el.addEventListener('touchstart', (e) => {
-                touchStartX = e.touches[0].clientX;
-                touchCurrentMsg = msgData;
-                el.style.transition = 'none';
-            }, {passive: true});
-            
+            el.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; touchCurrentMsg = msgData; el.style.transition = 'none'; }, {passive: true});
             el.addEventListener('touchmove', (e) => {
                 const deltaX = e.touches[0].clientX - touchStartX;
-                if (deltaX > 0 && deltaX < 80) {
-                    el.style.transform = `translateX(${deltaX}px)`;
-                }
+                if (deltaX > 0 && deltaX < 80) el.style.transform = `translateX(${deltaX}px)`;
             }, {passive: true});
-            
             el.addEventListener('touchend', (e) => {
                 el.style.transition = 'transform 0.2s';
                 const deltaX = e.changedTouches[0].clientX - touchStartX;
-                if (deltaX > 50 && touchCurrentMsg) {
-                    setupReply(touchCurrentMsg);
-                }
+                if (deltaX > 50 && touchCurrentMsg) setupReply(touchCurrentMsg);
                 el.style.transform = `translateX(0)`;
             });
         }
@@ -766,10 +752,7 @@
             document.getElementById('msgInput').focus();
         }
 
-        function cancelReply() {
-            replyToMsg = null;
-            document.getElementById('reply-preview').classList.remove('active');
-        }
+        function cancelReply() { replyToMsg = null; document.getElementById('reply-preview').classList.remove('active'); }
 
         async function sendMessage() {
             const input = document.getElementById('msgInput');
@@ -784,13 +767,8 @@
 
             await saveToDB('history', null, { ...msgData, chatId: currentChatUser });
             renderMessageUI(msgData, true);
-            if (socket) {
-                socket.emit('message', msgData);
-                socket.emit('stop_typing', { to: currentChatUser });
-                isTyping = false;
-            }
-            input.value = '';
-            cancelReply();
+            if (socket) { socket.emit('message', msgData); socket.emit('stop_typing', { to: currentChatUser }); isTyping = false; }
+            input.value = ''; cancelReply(); scrollToBottom();
         }
 
         async function handleIncomingMessage(data) {
@@ -804,6 +782,7 @@
             if (currentChatUser === data.from) {
                 renderMessageUI(data, false);
                 socket.emit('mark_read', { to: data.from });
+                scrollToBottom();
             } else {
                 unreadCounts[data.from] = (unreadCounts[data.from] || 0) + 1;
                 renderContacts();
@@ -817,8 +796,7 @@
             const div = document.createElement('div');
             
             if (msg.type === 'system') {
-                div.className = 'msg-bubble msg-system';
-                div.innerText = msg.text;
+                div.className = 'msg-bubble msg-system'; div.innerText = msg.text;
             } else {
                 div.className = `msg-bubble ${isMe ? 'msg-out' : 'msg-in'}`;
                 const timeStr = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
@@ -827,9 +805,7 @@
                 if (isMe) tickHtml = `<span class="msg-tick">✓</span>`;
 
                 let quoteHtml = '';
-                if (msg.reply) {
-                    quoteHtml = `<div class="msg-quote"><b>${msg.reply.from === currentUser ? 'Вы' : msg.reply.from}</b><br>${msg.reply.text}</div>`;
-                }
+                if (msg.reply) quoteHtml = `<div class="msg-quote"><b>${msg.reply.from === currentUser ? 'Вы' : msg.reply.from}</b><br>${msg.reply.text}</div>`;
 
                 div.innerHTML = `
                     ${quoteHtml}
@@ -841,7 +817,6 @@
                 if (!isMe) setupSwipe(div, msg);
             }
             container.appendChild(div);
-            container.scrollTop = container.scrollHeight;
         }
 
         async function handleFileSelect(event) {
@@ -850,60 +825,52 @@
             if (file.size > 20 * 1024 * 1024) { alert("Файл слишком большой! Максимум 20 МБ."); return; }
 
             const msgData = { to: currentChatUser, from: currentUser, text: `⏳ Отправка: ${file.name}...`, type: 'text', timestamp: Date.now() };
-            renderMessageUI(msgData, true);
+            renderMessageUI(msgData, true); scrollToBottom();
 
             const reader = new FileReader();
-            let offset = 0;
-            const chunkSize = 64 * 1024; 
+            let offset = 0; const chunkSize = 64 * 1024; 
 
             const readSlice = (o) => { const slice = file.slice(offset, o + chunkSize); reader.readAsArrayBuffer(slice); };
 
             reader.onload = (e) => {
                 const uint8 = new Uint8Array(e.target.result);
-                offset += uint8.length;
-                const isLast = offset >= file.size;
+                offset += uint8.length; const isLast = offset >= file.size;
                 
-                socket.emit('file_chunk', {
-                    to: currentChatUser, chunk: uint8.buffer, filename: file.name, filetype: file.type, isLast: isLast
-                });
+                socket.emit('file_chunk', { to: currentChatUser, chunk: uint8.buffer, filename: file.name, filetype: file.type, isLast: isLast });
 
                 if (!isLast) readSlice(offset);
                 else {
                     const doneData = { to: currentChatUser, from: currentUser, text: `✅ Отправлен: ${file.name}`, type: 'text', timestamp: Date.now() };
                     saveToDB('history', null, { ...doneData, chatId: currentChatUser });
-                    renderMessageUI(doneData, true);
+                    renderMessageUI(doneData, true); scrollToBottom();
                 }
             };
-            readSlice(0);
-            event.target.value = '';
+            readSlice(0); event.target.value = '';
         }
 
-        // ВИДЕО И ЗВОНКИ
+        // ЗВОНКИ И ВИДЕО
         async function setupWebRTC(isVideo = false) {
-            try {
-                localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
-            } catch (err) {
-                alert("Нет доступа к микрофону/камере!");
-                throw err;
-            }
+            try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo }); } 
+            catch (err) { alert("Нет доступа к микрофону/камере!"); throw err; }
 
             peerConnection = new RTCPeerConnection(rtcConfig);
             localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
 
             peerConnection.ontrack = (event) => {
-                if (event.streams[0].getVideoTracks().length > 0) {
-                    document.getElementById('remoteVideo').srcObject = event.streams[0];
+                const stream = event.streams[0];
+                document.getElementById('remoteAudio').srcObject = stream;
+                document.getElementById('remoteVideo').srcObject = stream;
+                
+                if (stream.getVideoTracks().length > 0) {
                     document.getElementById('remoteVideo').style.display = 'block';
-                    document.getElementById('incoming-avatar').style.display = 'none'; // Скрываем аватарку
-                } else {
-                    document.getElementById('remoteAudio').srcObject = event.streams[0];
                 }
+                // Принудительный запуск для iOS
+                document.getElementById('remoteAudio').play().catch(e => console.log(e));
+                document.getElementById('remoteVideo').play().catch(e => console.log(e));
             };
 
             peerConnection.onicecandidate = (event) => {
-                if (event.candidate && currentCallTarget) {
-                    socket.emit('ice-candidate', { to: currentCallTarget, candidate: event.candidate });
-                }
+                if (event.candidate && currentCallTarget) socket.emit('ice-candidate', { to: currentCallTarget, candidate: event.candidate });
             };
 
             if (isVideo) {
@@ -921,7 +888,7 @@
             document.getElementById('call-timer').innerText = "Вызов...";
             
             try {
-                await setupWebRTC(true); // Пытаемся включить видео
+                await setupWebRTC(true); 
                 const offer = await peerConnection.createOffer();
                 await peerConnection.setLocalDescription(offer);
                 socket.emit('call-request', { to: currentChatUser, from: currentUser, offer: offer, isVideo: true });
@@ -929,8 +896,7 @@
                 setTimeout(() => {
                     if (document.getElementById('call-timer').innerText === "Вызов...") {
                         socket.emit('call-ended', { to: currentChatUser });
-                        alert("Абонент не отвечает.");
-                        cleanupCall();
+                        alert("Абонент не отвечает."); cleanupCall();
                     }
                 }, 30000);
             } catch (e) { console.error(e); cleanupCall(); }
@@ -958,8 +924,7 @@
                 await peerConnection.setLocalDescription(answer);
                 socket.emit('call-accepted', { to: incomingCallData.from, from: currentUser, answer: answer });
                 
-                startCallTimer();
-                incomingCallData = null;
+                startCallTimer(); incomingCallData = null;
             } catch (e) { console.error(e); cleanupCall(); }
         }
 
@@ -970,10 +935,7 @@
             incomingCallData = null;
         }
 
-        function endCall() {
-            if (currentCallTarget) socket.emit('call-ended', { to: currentCallTarget });
-            cleanupCall();
-        }
+        function endCall() { if (currentCallTarget) socket.emit('call-ended', { to: currentCallTarget }); cleanupCall(); }
 
         function cleanupCall() {
             stopRingtone();
@@ -984,24 +946,22 @@
             if (localStream) { localStream.getTracks().forEach(track => track.stop()); localStream = null; }
             if (callTimerInterval) clearInterval(callTimerInterval);
             
-            callSeconds = 0; isMuted = false; isCamOff = false; currentCallTarget = null; iceCandidatesQueue = [];
+            callSeconds = 0; isMuted = false; isCamOff = false; isSpeakerOn = true; currentCallTarget = null; iceCandidatesQueue = [];
             document.getElementById('remoteAudio').srcObject = null;
             document.getElementById('remoteVideo').srcObject = null;
             document.getElementById('remoteVideo').style.display = 'none';
             document.getElementById('localVideo').srcObject = null;
             document.getElementById('localVideo').style.display = 'none';
-            document.getElementById('incoming-avatar').style.display = 'flex';
             document.getElementById('mute-btn').classList.remove('muted');
             document.getElementById('cam-btn').classList.remove('muted');
+            document.getElementById('speaker-btn').style.backgroundColor = '#31a24c'; // Зеленая
         }
 
         function startCallTimer() {
-            callSeconds = 0;
-            document.getElementById('call-timer').innerText = "00:00";
+            callSeconds = 0; document.getElementById('call-timer').innerText = "00:00";
             callTimerInterval = setInterval(() => {
                 callSeconds++;
-                let mins = Math.floor(callSeconds / 60);
-                let secs = callSeconds % 60;
+                let mins = Math.floor(callSeconds / 60); let secs = callSeconds % 60;
                 document.getElementById('call-timer').innerText = `${mins < 10 ? '0'+mins : mins}:${secs < 10 ? '0'+secs : secs}`;
             }, 1000);
         }
@@ -1025,13 +985,26 @@
             }
         }
 
+        function toggleSpeaker() {
+            isSpeakerOn = !isSpeakerOn;
+            document.getElementById('speaker-btn').style.backgroundColor = isSpeakerOn ? '#31a24c' : '#2b5278';
+            // Попытка переключить аудиовыход (работает не на всех устройствах)
+            const remoteAudio = document.getElementById('remoteAudio');
+            if (remoteAudio.setSinkId) {
+                // Логика для Android/PC
+                navigator.mediaDevices.enumerateDevices().then(devices => {
+                    const audioOutputs = devices.filter(d => d.kind === 'audiooutput');
+                    if (audioOutputs.length > 1) {
+                        remoteAudio.setSinkId(isSpeakerOn ? audioOutputs[0].deviceId : audioOutputs[1].deviceId).catch(e => console.log(e));
+                    }
+                });
+            }
+        }
+
         async function deleteChat() {
             if (!currentChatUser) return;
             if (!confirm(`Удалить историю с ${currentChatUser}?`)) return;
-            try {
-                await deleteHistoryFromDB(currentChatUser);
-                document.getElementById('chatMessages').innerHTML = '';
-            } catch(e) { alert("Ошибка очистки"); }
+            try { await deleteHistoryFromDB(currentChatUser); document.getElementById('chatMessages').innerHTML = ''; } catch(e) { alert("Ошибка очистки"); }
         }
 
         function openSettings() { settingsView.classList.add('active'); }

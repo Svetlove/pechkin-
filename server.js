@@ -8,7 +8,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
     cors: { origin: "*", methods: ["GET", "POST"] },
-    maxHttpBufferSize: 1e7 // Увеличиваем лимит для передачи файлов
+    maxHttpBufferSize: 1e7 // 10 МБ на чанк (для файлов)
 });
 
 app.use(express.json());
@@ -18,15 +18,12 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// --- БАЗА ПОЛЬЗОВАТЕЛЕЙ ---
 const USERS_FILE = path.join(__dirname, 'users.json');
 let users = {}; 
 if (fs.existsSync(USERS_FILE)) {
     try { users = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8')); } catch (e) {}
 }
-function saveUsers() { 
-    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2)); 
-}
+function saveUsers() { fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2)); }
 
 const onlineUsers = {};      
 const offlineMessages = {};  
@@ -39,7 +36,6 @@ function isDeviceBlocked(deviceId) {
     return false;
 }
 
-// --- HTTP API ---
 app.post('/register', (req, res) => {
     const { nickname, passwordHash, publicKey, deviceId } = req.body;
     if (!nickname || !passwordHash || !publicKey || !deviceId) return res.status(400).json({ error: "Все поля обязательны" });
@@ -60,7 +56,6 @@ app.post('/login', (req, res) => {
     if (!user) return res.status(404).json({ error: "Пользователь не найден" });
 
     if (user.passwordHash !== passwordHash) {
-        // Если пароль неверный, проверяем, с того ли это устройства
         if (user.trustedDeviceId === deviceId) {
             user.failedAttempts = (user.failedAttempts || 0) + 1;
             if (user.failedAttempts >= 5) {
@@ -72,13 +67,12 @@ app.post('/login', (req, res) => {
                 return res.status(401).json({ error: `Неверный пароль. Осталось попыток: ${5 - user.failedAttempts}` });
             }
         } else {
-            // Чужое устройство
             if (!foreignAttempts[deviceId]) foreignAttempts[deviceId] = {};
             if (!foreignAttempts[deviceId][nickname]) foreignAttempts[deviceId][nickname] = 0;
             foreignAttempts[deviceId][nickname]++;
             
             if (foreignAttempts[deviceId][nickname] >= 5) {
-                blockedDevices[deviceId] = Date.now() + 60 * 60 * 1000; // Блок на 1 час
+                blockedDevices[deviceId] = Date.now() + 60 * 60 * 1000;
                 delete foreignAttempts[deviceId][nickname];
                 return res.status(403).json({ error: "Блокировка устройства на 1 час." });
             }
@@ -91,7 +85,6 @@ app.post('/login', (req, res) => {
     res.json({ success: true, nickname: nickname });
 });
 
-// --- WEBSOCKET ---
 io.on('connection', (socket) => {
     let currentNickname = null;
 
@@ -102,7 +95,9 @@ io.on('connection', (socket) => {
         currentNickname = nickname;
         onlineUsers[currentNickname] = socket.id;
         
-        // Отправляем офлайн-сообщения
+        // Отправляем всем актуальный список онлайна
+        io.emit('online_users', Object.keys(onlineUsers));
+
         if (offlineMessages[currentNickname] && offlineMessages[currentNickname].length > 0) {
             offlineMessages[currentNickname].forEach(msg => socket.emit('message', msg));
             delete offlineMessages[currentNickname];
@@ -121,7 +116,7 @@ io.on('connection', (socket) => {
         }
     });
 
-    // ПЕРЕДАЧА ФАЙЛОВ
+    // Передача файлов (бинарные данные)
     socket.on('file_chunk', (data) => {
         const recipientSocketId = onlineUsers[data.to];
         if (recipientSocketId) {
@@ -135,7 +130,7 @@ io.on('connection', (socket) => {
         }
     });
 
-    // ЗВОНКИ
+    // Звонки
     socket.on('call-request', (data) => {
         const recipientSocketId = onlineUsers[data.to];
         if (recipientSocketId) {
@@ -166,7 +161,10 @@ io.on('connection', (socket) => {
     });
 
     socket.on('disconnect', () => {
-        if (currentNickname && onlineUsers[currentNickname] === socket.id) delete onlineUsers[currentNickname];
+        if (currentNickname && onlineUsers[currentNickname] === socket.id) {
+            delete onlineUsers[currentNickname];
+            io.emit('online_users', Object.keys(onlineUsers)); // Обновляем статусы при выходе
+        }
     });
 });
 

@@ -18,6 +18,7 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+// --- БАЗА ПОЛЬЗОВАТЕЛЕЙ ---
 const USERS_FILE = path.join(__dirname, 'users.json');
 let users = {}; 
 if (fs.existsSync(USERS_FILE)) {
@@ -27,22 +28,31 @@ function saveUsers() { fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 
 
 const onlineUsers = {};      
 const offlineMessages = {};  
-const blockedDevices = {};   
-const foreignAttempts = {};  
+const loginAttempts = {}; // deviceId -> [timestamp, timestamp, ...]
 
-function isDeviceBlocked(deviceId) {
-    if (blockedDevices[deviceId] && blockedDevices[deviceId] > Date.now()) return true;
-    if (blockedDevices[deviceId] && blockedDevices[deviceId] <= Date.now()) delete blockedDevices[deviceId];
-    return false;
-}
-
+// --- API РЕГИСТРАЦИИ И ВХОДА ---
 app.post('/register', (req, res) => {
-    const { nickname, passwordHash, publicKey, deviceId } = req.body;
-    if (!nickname || !passwordHash || !publicKey || !deviceId) return res.status(400).json({ error: "Все поля обязательны" });
-    if (isDeviceBlocked(deviceId)) return res.status(403).json({ error: "Устройство заблокировано" });
-    if (users[nickname]) return res.status(409).json({ error: "Ник занят" });
+    const { nickname, passwordHash, panicPasswordHash, publicKey, deviceId } = req.body;
+    
+    // Валидация ника: только маленькие буквы, цифры и _
+    const nickRegex = /^[a-z0-9_]{3,15}$/;
+    if (!nickRegex.test(nickname)) {
+        return res.status(400).json({ error: "Никнейм: только строчные латинские буквы, цифры и _, от 3 до 15 символов." });
+    }
 
-    users[nickname] = { passwordHash, publicKey, trustedDeviceId: deviceId, createdAt: Date.now() };
+    if (!nickname || !passwordHash || !publicKey || !deviceId) return res.status(400).json({ error: "Все поля обязательны" });
+    if (users[nickname]) return res.status(409).json({ error: "Этот ник уже занят" });
+
+    users[nickname] = { 
+        passwordHash, 
+        panicPasswordHash: panicPasswordHash || null, 
+        publicKey, 
+        trustedDeviceId: deviceId, 
+        createdAt: Date.now(),
+        blockedUsers: [],
+        rejectCalls: false
+    };
+    
     saveUsers();
     res.json({ success: true });
 });
@@ -50,41 +60,66 @@ app.post('/register', (req, res) => {
 app.post('/login', (req, res) => {
     const { nickname, passwordHash, deviceId } = req.body;
     if (!nickname || !passwordHash || !deviceId) return res.status(400).json({ error: "Все поля обязательны" });
-    if (isDeviceBlocked(deviceId)) return res.status(403).json({ error: "Устройство заблокировано" });
 
     const user = users[nickname];
     if (!user) return res.status(404).json({ error: "Пользователь не найден" });
 
-    if (user.passwordHash !== passwordHash) {
-        if (user.trustedDeviceId === deviceId) {
-            user.failedAttempts = (user.failedAttempts || 0) + 1;
-            if (user.failedAttempts >= 5) {
-                delete users[nickname];
-                saveUsers();
-                return res.status(403).json({ error: "Аккаунт уничтожен из-за 5 неверных попыток." });
-            } else {
-                saveUsers();
-                return res.status(401).json({ error: `Неверный пароль. Осталось попыток: ${5 - user.failedAttempts}` });
-            }
-        } else {
-            if (!foreignAttempts[deviceId]) foreignAttempts[deviceId] = {};
-            if (!foreignAttempts[deviceId][nickname]) foreignAttempts[deviceId][nickname] = 0;
-            foreignAttempts[deviceId][nickname]++;
-            
-            if (foreignAttempts[deviceId][nickname] >= 5) {
-                blockedDevices[deviceId] = Date.now() + 60 * 60 * 1000;
-                delete foreignAttempts[deviceId][nickname];
-                return res.status(403).json({ error: "Блокировка устройства на 1 час." });
-            }
-            return res.status(401).json({ error: "Неверный пароль." });
-        }
+    const now = Date.now();
+    if (!loginAttempts[deviceId]) loginAttempts[deviceId] = [];
+    
+    // Очищаем старые попытки (старше 10 минут)
+    loginAttempts[deviceId] = loginAttempts[deviceId].filter(t => now - t < 10 * 60 * 1000);
+
+    // Проверка на бан
+    const attemptsLastMin = loginAttempts[deviceId].filter(t => now - t < 60 * 1000).length;
+    const attemptsLast10Min = loginAttempts[deviceId].length;
+
+    if (attemptsLast10Min >= 10) {
+        return res.status(403).json({ error: "❌ Бан на 24 часа. 10 неверных попыток за 10 минут." });
+    }
+    if (attemptsLastMin >= 5) {
+        return res.status(403).json({ error: "❌ Бан на 1 час. 5 неверных попыток за минуту." });
     }
 
-    if (user.failedAttempts) { user.failedAttempts = 0; saveUsers(); }
-    if (foreignAttempts[deviceId] && foreignAttempts[deviceId][nickname]) delete foreignAttempts[deviceId][nickname];
-    res.json({ success: true, nickname: nickname });
+    // ПРОВЕРКА ПАРОЛЯ (ИЛИ ПАРОЛЯ-СЖИГАТЕЛЯ)
+    if (user.passwordHash !== passwordHash) {
+        loginAttempts[deviceId].push(now); // Записываем ошибку
+        
+        // Если введен PANIC ПАРОЛЬ
+        if (user.panicPasswordHash && user.panicPasswordHash === passwordHash) {
+            delete users[nickname];
+            saveUsers();
+            return res.json({ success: true, panic: true }); // Спецсигнал для клиента
+        }
+
+        return res.status(401).json({ error: `Неверный пароль.` });
+    }
+
+    // Успешный вход - сбрасываем попытки
+    delete loginAttempts[deviceId]; 
+    res.json({ success: true, nickname: nickname, user: { rejectCalls: user.rejectCalls, blockedUsers: user.blockedUsers } });
 });
 
+// Обновление настроек (Блокировки)
+app.post('/settings', (req, res) => {
+    const { nickname, action, target, value } = req.body;
+    if (!users[nickname]) return res.status(404).json({ error: "Юзер не найден" });
+    
+    if (action === 'toggleCalls') users[nickname].rejectCalls = value;
+    if (action === 'blockUser') {
+        if (!users[nickname].blockedUsers) users[nickname].blockedUsers = [];
+        if (value) {
+            if (!users[nickname].blockedUsers.includes(target)) users[nickname].blockedUsers.push(target);
+        } else {
+            users[nickname].blockedUsers = users[nickname].blockedUsers.filter(u => u !== target);
+        }
+    }
+    saveUsers();
+    res.json({ success: true, user: { rejectCalls: users[nickname].rejectCalls, blockedUsers: users[nickname].blockedUsers } });
+});
+
+
+// --- WEBSOCKET ---
 io.on('connection', (socket) => {
     let currentNickname = null;
 
@@ -94,7 +129,6 @@ io.on('connection', (socket) => {
 
         currentNickname = nickname;
         onlineUsers[currentNickname] = socket.id;
-        
         io.emit('online_users', Object.keys(onlineUsers));
 
         if (offlineMessages[currentNickname] && offlineMessages[currentNickname].length > 0) {
@@ -104,6 +138,7 @@ io.on('connection', (socket) => {
     });
 
     socket.on('typing', (data) => {
+        if (users[data.to]?.blockedUsers?.includes(currentNickname)) return; // Если заблокирован - не показываем
         const recipientSocketId = onlineUsers[data.to];
         if (recipientSocketId) io.to(recipientSocketId).emit('typing', { from: currentNickname });
     });
@@ -113,8 +148,25 @@ io.on('connection', (socket) => {
         if (recipientSocketId) io.to(recipientSocketId).emit('stop_typing', { from: currentNickname });
     });
 
-    socket.on('message', (data) => {
-        if (!currentNickname) return; 
+    socket.on('message', async (data) => {
+        if (!currentNickname) return;
+
+        // БЛОКИРОВКА: Если получатель заблокировал отправителя
+        if (users[data.to]?.blockedUsers?.includes(currentNickname)) return;
+
+        // 🤖 МЕСТО ДЛЯ БОТА @vovan
+        if (data.to === 'vovan') {
+            // ТУТ БУДЕТ ЛОГИКА ИИ (Позже вставим ключ и запрос к API)
+            // Пока бот просто отвечает заглушкой:
+            setTimeout(() => {
+                socket.emit('message', {
+                    from: 'vovan', to: currentNickname, text: 'Я Вован. Пока что я сплю, но скоро я научусь говорить с тобой с помощью ИИ. 😎',
+                    type: 'text', timestamp: Date.now(), msgId: Date.now().toString()
+                });
+            }, 1000);
+            return;
+        }
+
         const recipientSocketId = onlineUsers[data.to];
         if (recipientSocketId) {
             io.to(recipientSocketId).emit('message', data);
@@ -131,6 +183,7 @@ io.on('connection', (socket) => {
     });
 
     socket.on('file_chunk', (data) => {
+        if (users[data.to]?.blockedUsers?.includes(currentNickname)) return;
         const recipientSocketId = onlineUsers[data.to];
         if (recipientSocketId) {
             io.to(recipientSocketId).emit('file_chunk', { 
@@ -140,6 +193,14 @@ io.on('connection', (socket) => {
     });
 
     socket.on('call-request', (data) => {
+        // Если получатель заблокировал или включил "не беспокоить"
+        if (users[data.to]?.blockedUsers?.includes(currentNickname)) {
+            return socket.emit('call-declined', { to: currentNickname, reason: 'blocked' });
+        }
+        if (users[data.to]?.rejectCalls) {
+            return socket.emit('call-declined', { to: currentNickname, reason: 'busy' });
+        }
+
         const recipientSocketId = onlineUsers[data.to];
         if (recipientSocketId) {
             io.to(recipientSocketId).emit('call-request', data);
@@ -177,4 +238,4 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`🔥 Сервер Печкин запущен на порту ${PORT}`));
+server.listen(PORT, () => console.log(`🔥 Сервер Печкин (с защитой и паникой) запущен на порту ${PORT}`));

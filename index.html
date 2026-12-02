@@ -188,13 +188,7 @@
         // ==========================================
         // 1. УМНОЕ ОПРЕДЕЛЕНИЕ СЕРВЕРА И ПЕРЕМЕННЫЕ
         // ==========================================
-        let SERVER_URL;
-        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-            SERVER_URL = 'http://localhost:3000';
-        } else {
-            // Адрес твоего сервера на Railway. Если переедешь - меняй только здесь.
-            SERVER_URL = 'https://pechkin-production.up.railway.app'; 
-        }
+       const SERVER_URL = window.location.origin;
 
         let socket;
         let currentUser = null;

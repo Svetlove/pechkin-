@@ -8,176 +8,89 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#111111">
     
-    <!-- Подключаем Socket.io -->
+    <!-- Socket.io -->
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
     
     <style>
         :root {
-            --bg: #111111;
-            --text: #888888;
-            --fire1: #ff4500;
-            --fire2: #ff8c00;
-            --app-bg: #1A1A1A;
-            --app-header: #222222;
-            --app-msg-in: #2A2A2A;
-            --app-msg-out: #cc3700;
+            --bg: #111111; --text: #888888; --fire1: #ff4500; --fire2: #ff8c00;
+            --app-bg: #1A1A1A; --app-header: #222222; --app-msg-in: #2A2A2A; --app-msg-out: #cc3700;
             --safe-bottom: env(safe-area-inset-bottom, 0px);
         }
-
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-
         body {
-            background-color: var(--bg);
-            color: var(--text);
-            font-family: 'Courier New', Courier, monospace;
-            height: 100dvh;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            position: fixed;
-            width: 100%;
+            background-color: var(--bg); color: var(--text); font-family: 'Courier New', Courier, monospace;
+            height: 100dvh; display: flex; flex-direction: column; overflow: hidden; position: fixed; width: 100%;
         }
 
-        /* --- 1. ФЕЙКОВЫЙ ЭКРАН --- */
-        #fake-screen {
-            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%; transition: opacity 0.5s ease; background-color: var(--bg); z-index: 100;
-        }
-        .oven-window {
-            width: 200px; height: 150px; background: #000; border: 8px solid #333;
-            border-radius: 10px; position: relative; overflow: hidden; box-shadow: 0 0 50px rgba(255, 69, 0, 0.2);
-        }
-        .fire {
-            position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
-            width: 100px; height: 100px; background: radial-gradient(circle, #ffd700 0%, var(--fire2) 40%, var(--fire1) 80%, transparent 100%);
-            border-radius: 50% 50% 20% 20%; animation: flicker 0.1s infinite alternate; filter: blur(5px);
-        }
+        /* 1. ФЕЙКОВЫЙ ЭКРАН */
+        #fake-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: absolute; top: 0; left: 0; width: 100%; height: 100%; transition: opacity 0.5s; background-color: var(--bg); z-index: 100; }
+        .oven-window { width: 200px; height: 150px; background: #000; border: 8px solid #333; border-radius: 10px; position: relative; overflow: hidden; box-shadow: 0 0 50px rgba(255, 69, 0, 0.2); }
+        .fire { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 100px; height: 100px; background: radial-gradient(circle, #ffd700 0%, var(--fire2) 40%, var(--fire1) 80%, transparent 100%); border-radius: 50% 50% 20% 20%; animation: flicker 0.1s infinite alternate; filter: blur(5px); }
         @keyframes flicker { 0% { transform: translateX(-50%) scale(1); opacity: 0.8; } 100% { transform: translateX(-48%) scale(1.1); opacity: 1; } }
         .fake-panel { margin-top: 40px; text-align: center; font-size: 12px; letter-spacing: 2px; }
         .fake-panel h1 { font-size: 18px; color: #555; margin-bottom: 20px; }
-        .secret-trigger { color: #444; cursor: pointer; padding: 10px; display: inline-block; transition: color 0.3s; }
+        .secret-trigger { color: #444; cursor: pointer; padding: 10px; display: inline-block; }
         .secret-trigger:active { color: #666; }
 
-        /* --- 2. ЭКРАН АВТОРИЗАЦИИ --- */
-        #auth-screen {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: var(--app-bg); display: none; flex-direction: column;
-            align-items: center; justify-content: center; padding: 20px; opacity: 0; transition: opacity 0.3s; z-index: 90;
-        }
+        /* 2. АВТОРИЗАЦИЯ */
+        #auth-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; opacity: 0; transition: opacity 0.3s; z-index: 90; }
         #auth-screen.active { display: flex; opacity: 1; }
         .auth-logo { font-size: 40px; margin-bottom: 10px; }
         .auth-title { font-family: -apple-system, sans-serif; font-size: 24px; color: #fff; margin-bottom: 30px; font-weight: bold; }
         .input-group { width: 100%; max-width: 300px; margin-bottom: 15px; }
-        .input-group input {
-            width: 100%; padding: 15px; background-color: #2A2A2A; border: 1px solid #333;
-            border-radius: 10px; color: #fff; font-size: 16px; outline: none; font-family: sans-serif;
-        }
+        .input-group input { width: 100%; padding: 15px; background-color: #2A2A2A; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 16px; outline: none; font-family: sans-serif; }
         .input-group input:focus { border-color: var(--fire1); }
-        .btn-login {
-            width: 100%; max-width: 300px; padding: 15px; background-color: var(--fire1); color: #fff; 
-            border: none; border-radius: 10px; font-size: 16px; font-weight: bold; margin-top: 10px; cursor: pointer; font-family: sans-serif;
-        }
+        .btn-login { width: 100%; max-width: 300px; padding: 15px; background-color: var(--fire1); color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; margin-top: 10px; cursor: pointer; font-family: sans-serif; }
         .btn-login:active { background-color: #cc3700; }
         .btn-login:disabled { opacity: 0.5; }
 
-        /* --- 3. ГЛАВНЫЙ ЭКРАН --- */
-        #app-screen {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: var(--app-bg); display: none; flex-direction: column; z-index: 10; font-family: -apple-system, sans-serif;
-        }
+        /* 3. КОНТАКТЫ */
+        #app-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 10; font-family: -apple-system, sans-serif; }
         #app-screen.active { display: flex; }
-        .app-header {
-            height: 60px; background-color: var(--app-header); display: flex; align-items: center;
-            justify-content: space-between; padding: 0 15px; border-bottom: 1px solid #333; flex-shrink: 0;
-        }
+        .app-header { height: 60px; background-color: var(--app-header); display: flex; align-items: center; justify-content: space-between; padding: 0 15px; border-bottom: 1px solid #333; flex-shrink: 0; }
         .header-title { color: #fff; font-weight: bold; font-size: 18px; }
         .header-btn { background: none; border: none; color: var(--fire1); font-size: 20px; cursor: pointer; padding: 5px; }
-        
         .contacts-list { flex: 1; overflow-y: auto; padding: 10px; }
-        .contact-item {
-            display: flex; align-items: center; padding: 15px; background-color: var(--app-msg-in);
-            border-radius: 10px; margin-bottom: 10px; cursor: pointer; transition: background 0.2s;
-        }
+        .contact-item { display: flex; align-items: center; padding: 15px; background-color: var(--app-msg-in); border-radius: 10px; margin-bottom: 10px; cursor: pointer; }
         .contact-item:active { background-color: #333; }
-        .contact-avatar {
-            width: 40px; height: 40px; background-color: var(--fire1); border-radius: 50%;
-            display: flex; justify-content: center; align-items: center; color: #fff; font-weight: bold; margin-right: 15px;
-        }
+        .contact-avatar { width: 40px; height: 40px; background-color: var(--fire1); border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-weight: bold; margin-right: 15px; }
         .contact-info { flex: 1; }
         .contact-name { color: #fff; font-size: 16px; margin-bottom: 3px; }
         .contact-msg { color: #888; font-size: 13px; }
 
-        /* --- 4. ЭКРАН ЧАТА --- */
-        #chat-view {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: var(--app-bg); display: none; flex-direction: column; z-index: 20;
-            transform: translateX(100%); transition: transform 0.3s ease;
-        }
+        /* 4. ЧАТ */
+        #chat-view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 20; transform: translateX(100%); transition: transform 0.3s; }
         #chat-view.active { display: flex; transform: translateX(0); }
         .chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
         .msg-bubble { max-width: 80%; padding: 10px 15px; border-radius: 15px; font-size: 15px; line-height: 1.4; word-wrap: break-word; }
         .msg-in { background-color: var(--app-msg-in); color: #fff; align-self: flex-start; border-bottom-left-radius: 2px; }
         .msg-out { background-color: var(--app-msg-out); color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
         .msg-system { background-color: #333; color: #ff8c00; align-self: center; font-size: 13px; text-align: center; border-radius: 10px; padding: 5px 15px; margin: 5px 0; }
-        
-        .chat-input-area {
-            display: flex; padding: 10px; padding-bottom: calc(10px + var(--safe-bottom));
-            background-color: var(--app-header); border-top: 1px solid #333; align-items: center; gap: 8px;
-        }
-        .chat-input-area input[type="text"] {
-            flex: 1; padding: 12px; border-radius: 20px; border: none; background-color: #333;
-            color: #fff; font-size: 15px; outline: none;
-        }
-        .chat-input-area button {
-            width: 45px; height: 45px; border-radius: 50%; border: none; background-color: var(--fire1);
-            color: #fff; font-size: 20px; cursor: pointer; display: flex; justify-content: center; align-items: center; flex-shrink: 0;
-        }
+        .chat-input-area { display: flex; padding: 10px; padding-bottom: calc(10px + var(--safe-bottom)); background-color: var(--app-header); border-top: 1px solid #333; align-items: center; gap: 8px; }
+        .chat-input-area input[type="text"] { flex: 1; padding: 12px; border-radius: 20px; border: none; background-color: #333; color: #fff; font-size: 15px; outline: none; }
+        .chat-input-area button { width: 45px; height: 45px; border-radius: 50%; border: none; background-color: var(--fire1); color: #fff; font-size: 20px; cursor: pointer; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
         .btn-attach { background-color: transparent !important; color: var(--fire1) !important; font-size: 24px !important; width: 35px !important; }
 
-        /* --- 5. НАСТРОЙКИ --- */
-        #settings-view {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: var(--app-bg); display: none; flex-direction: column; z-index: 30;
-            padding: 20px; padding-bottom: calc(20px + var(--safe-bottom)); overflow-y: auto;
-        }
+        /* 5. НАСТРОЙКИ */
+        #settings-view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 30; padding: 20px; padding-bottom: calc(20px + var(--safe-bottom)); overflow-y: auto; }
         #settings-view.active { display: flex; }
         .settings-profile { display: flex; flex-direction: column; align-items: center; margin-top: 20px; margin-bottom: 30px; }
-        .settings-avatar {
-            width: 80px; height: 80px; background-color: var(--fire1); border-radius: 50%;
-            display: flex; justify-content: center; align-items: center; color: #fff; font-size: 32px; font-weight: bold; margin-bottom: 15px;
-        }
+        .settings-avatar { width: 80px; height: 80px; background-color: var(--fire1); border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-size: 32px; font-weight: bold; margin-bottom: 15px; }
         .settings-nick { color: #fff; font-size: 22px; font-weight: bold; }
-        .settings-btn {
-            width: 100%; padding: 15px; background-color: var(--app-msg-in); border: none; border-radius: 10px;
-            color: #fff; font-size: 16px; text-align: left; margin-bottom: 10px; cursor: pointer; font-weight: bold;
-        }
-        .btn-burn {
-            width: 100%; padding: 15px; background-color: #8b0000; border: none; border-radius: 10px;
-            color: #fff; font-size: 16px; text-align: center; margin-top: 30px; cursor: pointer; font-weight: bold;
-        }
+        .settings-btn { width: 100%; padding: 15px; background-color: var(--app-msg-in); border: none; border-radius: 10px; color: #fff; font-size: 16px; text-align: left; margin-bottom: 10px; cursor: pointer; font-weight: bold; }
+        .btn-burn { width: 100%; padding: 15px; background-color: #8b0000; border: none; border-radius: 10px; color: #fff; font-size: 16px; text-align: center; margin-top: 30px; cursor: pointer; font-weight: bold; }
         .btn-burn:active { background-color: #5c0000; }
 
-        /* --- 6. ЭКРАНЫ ЗВОНКОВ (VoIP) --- */
-        .call-overlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: rgba(17, 17, 17, 0.95); z-index: 999;
-            display: none; flex-direction: column; align-items: center; justify-content: center;
-            font-family: -apple-system, sans-serif;
-        }
+        /* 6. ЭКРАНЫ ЗВОНКОВ */
+        .call-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(17, 17, 17, 0.95); z-index: 999; display: none; flex-direction: column; align-items: center; justify-content: center; font-family: -apple-system, sans-serif; }
         .call-overlay.active { display: flex; }
-        .call-avatar {
-            width: 100px; height: 100px; background-color: var(--fire1); border-radius: 50%;
-            display: flex; justify-content: center; align-items: center; color: #fff; font-size: 40px; font-weight: bold; margin-bottom: 20px;
-        }
+        .call-avatar { width: 100px; height: 100px; background-color: var(--fire1); border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-size: 40px; font-weight: bold; margin-bottom: 20px; }
         .call-name { color: #fff; font-size: 28px; font-weight: bold; margin-bottom: 10px; }
         .call-status { color: #aaa; font-size: 16px; margin-bottom: 40px; }
         .call-timer { color: #24C950; font-size: 24px; font-weight: bold; margin-bottom: 40px; font-variant-numeric: tabular-nums; }
-        
         .call-actions { display: flex; gap: 30px; }
-        .call-btn {
-            width: 70px; height: 70px; border-radius: 50%; border: none; font-size: 30px;
-            display: flex; justify-content: center; align-items: center; cursor: pointer; color: white;
-        }
+        .call-btn { width: 70px; height: 70px; border-radius: 50%; border: none; font-size: 30px; display: flex; justify-content: center; align-items: center; cursor: pointer; color: white; }
         .btn-call-accept { background-color: #24C950; }
         .btn-call-decline { background-color: #E53935; }
         .btn-call-mute { background-color: #333; }
@@ -186,7 +99,7 @@
 </head>
 <body>
 
-    <!-- Скрытый аудио-плеер для звонков (важно для iOS) -->
+    <!-- Скрытый плеер для звука (Критично для iOS) -->
     <audio id="remoteAudio" autoplay></audio>
 
     <!-- 1. ФЕЙКОВЫЙ ЭКРАН -->
@@ -218,9 +131,7 @@
                 <button class="header-btn" onclick="openSettings()">⚙️</button>
             </div>
         </div>
-        <div class="contacts-list" id="contactsList">
-            <!-- Контакты рендерятся динамически -->
-        </div>
+        <div class="contacts-list" id="contactsList"></div>
     </div>
 
     <!-- 4. ЧАТ -->
@@ -230,9 +141,7 @@
             <div class="header-title" style="font-size: 16px;" id="chat-header-name">@user</div>
             <button class="header-btn" onclick="startCall()" id="callBtn" style="font-size: 24px;">📞</button>
         </div>
-        <div class="chat-messages" id="chatMessages">
-            <!-- Сообщения рендерятся динамически -->
-        </div>
+        <div class="chat-messages" id="chatMessages"></div>
         <div class="chat-input-area">
             <input type="file" id="fileInput" style="display: none;" onchange="handleFileSelect(event)">
             <button class="btn-attach" onclick="document.getElementById('fileInput').click()">📎</button>
@@ -254,7 +163,7 @@
         <button class="btn-burn" onclick="burnEverything()">🔥 ВСЁ В ТОПКУ (Сжечь всё)</button>
     </div>
 
-    <!-- 6. ЭКРАН ВХОДЯЩЕГО ЗВОНКА -->
+    <!-- 6. ЭКРАНЫ ЗВОНКОВ -->
     <div class="call-overlay" id="incoming-call-screen">
         <div class="call-avatar" id="incoming-avatar">?</div>
         <div class="call-name" id="incoming-name">@user</div>
@@ -265,7 +174,6 @@
         </div>
     </div>
 
-    <!-- 7. ЭКРАН АКТИВНОГО ЗВОНКА -->
     <div class="call-overlay" id="active-call-screen">
         <div class="call-avatar" id="active-avatar">?</div>
         <div class="call-name" id="active-name">@user</div>
@@ -278,11 +186,16 @@
 
     <script>
         // ==========================================
-        // 1. НАСТРОЙКИ И ПЕРЕМЕННЫЕ
+        // 1. УМНОЕ ОПРЕДЕЛЕНИЕ СЕРВЕРА И ПЕРЕМЕННЫЕ
         // ==========================================
-        // Адрес твоего сервера на Railway. Убедись, что нет слэша на конце!
-        const SERVER_URL = 'https://pechkin-production.up.railway.app'; 
-        
+        let SERVER_URL;
+        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+            SERVER_URL = 'http://localhost:3000';
+        } else {
+            // Адрес твоего сервера на Railway. Если переедешь - меняй только здесь.
+            SERVER_URL = 'https://pechkin-production.up.railway.app'; 
+        }
+
         let socket;
         let currentUser = null;
         let currentChatUser = null;
@@ -296,7 +209,7 @@
         let callTimerInterval = null;
         let callSeconds = 0;
         let isMuted = false;
-        let iceCandidatesQueue = []; // Очередь для решения проблем с задержкой сети
+        let iceCandidatesQueue = []; // Очередь для решения проблем с сетью
 
         const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
@@ -381,19 +294,32 @@
             document.getElementById('loginBtn').disabled = true;
 
             try {
-                // В реальном приложении здесь должен быть хэш пароля. Для теста используем btoa.
                 const passwordHash = btoa(pass); 
                 const deviceId = localStorage.getItem('deviceId') || 'dev_' + Math.random().toString(36).substr(2, 9);
                 localStorage.setItem('deviceId', deviceId);
 
-                const response = await fetch(SERVER_URL + '/login', {
+                // Сначала пробуем войти (логин)
+                let response = await fetch(SERVER_URL + '/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ nickname: user, passwordHash, deviceId })
                 });
 
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.error || "Ошибка входа");
+                // Если пользователя нет - регистрируем
+                if (response.status === 404) {
+                    response = await fetch(SERVER_URL + '/register', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ nickname: user, passwordHash, publicKey: 'dummy_pub_key', deviceId })
+                    });
+                    if (!response.ok) {
+                        const err = await response.json();
+                        throw new Error(err.error);
+                    }
+                } else if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.error);
+                }
 
                 await saveToDB('vault', 'user_nick', user);
                 await saveToDB('vault', 'session_token', 'active_' + Date.now());
@@ -451,10 +377,8 @@
                 document.getElementById('active-avatar').innerText = data.from.charAt(1).toUpperCase();
                 document.getElementById('call-timer').innerText = "00:00";
                 
-                // Устанавливаем полученный Answer
                 if (peerConnection) {
                     await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
-                    // Применяем накопленные ICE-кандидаты
                     while (iceCandidatesQueue.length > 0) {
                         const candidate = iceCandidatesQueue.shift();
                         await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)).catch(e => console.log(e));
@@ -470,10 +394,8 @@
             socket.on('ice-candidate', async (data) => {
                 if (data.candidate) {
                     if (peerConnection && peerConnection.remoteDescription) {
-                        // Если соединение готово - добавляем сразу
                         try { await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate)); } catch(e) {}
                     } else {
-                        // Если еще не готово - кладем в очередь
                         iceCandidatesQueue.push(data.candidate);
                     }
                 }
@@ -525,13 +447,10 @@
             const container = document.getElementById('chatMessages');
             container.innerHTML = '';
             
-            // Сортируем по времени и выводим
             messages.sort((a,b) => a.timestamp - b.timestamp).forEach(msg => {
-                const isMe = msg.from === currentUser;
-                renderMessageUI(msg, isMe);
+                renderMessageUI(msg, msg.from === currentUser);
             });
             
-            // Прокрутка вниз
             setTimeout(() => { container.scrollTop = container.scrollHeight; }, 50);
         }
 
@@ -571,7 +490,6 @@
             if (currentChatUser === data.from) {
                 renderMessageUI(data, false);
             } else {
-                // Если пришло сообщение в другой чат - можно добавить вибрацию или звук
                 if (navigator.vibrate) navigator.vibrate(200);
             }
         }
@@ -596,7 +514,6 @@
             const file = event.target.files[0];
             if (!file || !currentChatUser) return;
             
-            // Заглушка для файлов
             const msgData = { 
                 to: currentChatUser, from: currentUser, 
                 text: `📄 Файл: ${file.name}`, type: 'file', timestamp: Date.now() 
@@ -613,7 +530,7 @@
             try {
                 localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
             } catch (err) {
-                alert("Нет доступа к микрофону! Разрешите доступ в настройках браузера.");
+                alert("Нет доступа к микрофону!");
                 throw err;
             }
 
@@ -649,7 +566,6 @@
                 
                 socket.emit('call-request', { to: currentChatUser, from: currentUser, offer: offer });
                 
-                // Таймаут (если не ответят за 30 сек)
                 setTimeout(() => {
                     if (document.getElementById('call-timer').innerText === "Вызов...") {
                         socket.emit('call-ended', { to: currentChatUser });
@@ -680,7 +596,6 @@
                 await setupWebRTC();
                 await peerConnection.setRemoteDescription(new RTCSessionDescription(incomingCallData.offer));
                 
-                // Применяем накопленные ICE-кандидаты
                 while (iceCandidatesQueue.length > 0) {
                     const candidate = iceCandidatesQueue.shift();
                     await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)).catch(e => console.log(e));
@@ -727,7 +642,7 @@
             callSeconds = 0;
             isMuted = false;
             currentCallTarget = null;
-            iceCandidatesQueue = []; // Очищаем очередь
+            iceCandidatesQueue = [];
             document.getElementById('remoteAudio').srcObject = null;
             document.getElementById('mute-btn').classList.remove('muted');
         }

@@ -98,7 +98,6 @@
 </head>
 <body>
 
-    <!-- Скрытый плеер для звука -->
     <audio id="remoteAudio" autoplay></audio>
 
     <!-- 1. ФЕЙКОВЫЙ ЭКРАН -->
@@ -185,23 +184,14 @@
 
     <script>
         // ==========================================
-        // ГЛОБАЛЬНЫЙ ПЕРЕХВАТ ОШИБОК (Чтобы не было черного экрана)
-        // ==========================================
-        window.onerror = function(msg, url, line) {
-            alert("Ошибка JS: " + msg + "\nСтрока: " + line);
-            return false;
-        };
-
-        // ==========================================
         // 1. НАСТРОЙКИ И ПЕРЕМЕННЫЕ
         // ==========================================
-        const SERVER_URL = window.location.origin; // Автоматически берет адрес сервера
+        const SERVER_URL = window.location.origin;
         let socket;
         let currentUser = null;
         let currentChatUser = null;
         let localContacts = [];
 
-        // WebRTC
         let peerConnection = null;
         let localStream = null;
         let incomingCallData = null;
@@ -214,11 +204,12 @@
         const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
         // ==========================================
-        // 2. БАЗА ДАННЫХ (IndexedDB)
+        // 2. БАЗА ДАННЫХ (IndexedDB) - ЗАЩИЩЕННАЯ ВЕРСИЯ
         // ==========================================
         let db;
-        const request = indexedDB.open("PechkinDB", 2); 
+        let dbReady = false;
         
+        const request = indexedDB.open("PechkinDB", 2); 
         request.onupgradeneeded = function(event) {
             db = event.target.result;
             if (!db.objectStoreNames.contains('vault')) db.createObjectStore('vault', { keyPath: 'id' });
@@ -230,50 +221,58 @@
         };
         request.onsuccess = function(event) { 
             db = event.target.result; 
-            checkSession(); // Проверяем сессию только когда БД загрузилась
+            dbReady = true;
+            checkSession(); 
         };
         request.onerror = function(event) {
-            console.error("Ошибка IndexedDB:", event.target.error);
+            console.error("Ошибка БД:", event.target.error);
+            alert("Не удалось открыть базу данных браузера. Возможно, включен режим Инкогнито.");
         };
 
-        // Защищенные функции работы с БД
+        // Функции работы с БД (теперь всегда кидают объект Error, а не строку)
         function saveToDB(storeName, key, value) {
             return new Promise((resolve, reject) => {
-                if (!db) return reject("БД не готова");
+                if (!dbReady) return reject(new Error("База данных еще не готова"));
                 const tx = db.transaction([storeName], "readwrite");
                 const store = tx.objectStore(storeName);
                 let req = store.keyPath === 'msgId' ? store.put(value) : store.put({ id: key, data: value });
-                req.onsuccess = () => resolve(); req.onerror = () => reject(req.error);
+                req.onsuccess = () => resolve(); 
+                req.onerror = () => reject(new Error(req.error?.message || "Ошибка сохранения в БД"));
             });
         }
         function getFromDB(storeName, key) {
             return new Promise((resolve, reject) => {
-                if (!db) return reject("БД не готова");
+                if (!dbReady) return reject(new Error("База данных еще не готова"));
                 const req = db.transaction([storeName], "readonly").objectStore(storeName).get(key);
                 req.onsuccess = () => resolve(req.result ? (req.result.data || req.result) : null); 
-                req.onerror = () => reject(req.error);
+                req.onerror = () => reject(new Error("Ошибка чтения из БД"));
             });
         }
         function getAllFromDB(storeName) {
             return new Promise((resolve, reject) => {
-                if (!db) return reject("БД не готова");
+                if (!dbReady) return reject(new Error("База данных еще не готова"));
                 const req = db.transaction([storeName], "readonly").objectStore(storeName).getAll();
-                req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+                req.onsuccess = () => resolve(req.result); 
+                req.onerror = () => reject(new Error("Ошибка чтения списка из БД"));
             });
         }
         function getHistoryFromDB(chatId) {
             return new Promise((resolve, reject) => {
-                if (!db) return reject("БД не готова");
+                if (!dbReady) return reject(new Error("База данных еще не готова"));
                 const req = db.transaction(["history"], "readonly").objectStore("history").index("chatId").getAll(chatId);
-                req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+                req.onsuccess = () => resolve(req.result); 
+                req.onerror = () => reject(new Error("Ошибка чтения истории"));
             });
         }
         function clearAllDB() {
             return new Promise((resolve, reject) => {
-                if (!db) return reject("БД не готова");
+                if (!dbReady) return reject(new Error("База данных еще не готова"));
                 const tx = db.transaction(["vault", "chats", "history"], "readwrite");
-                tx.objectStore("vault").clear(); tx.objectStore("chats").clear(); tx.objectStore("history").clear();
-                tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+                tx.objectStore("vault").clear(); 
+                tx.objectStore("chats").clear(); 
+                tx.objectStore("history").clear();
+                tx.oncomplete = () => resolve(); 
+                tx.onerror = () => reject(new Error("Ошибка очистки БД"));
             });
         }
 
@@ -290,7 +289,7 @@
             fakeScreen.style.opacity = '0';
             setTimeout(() => { 
                 fakeScreen.style.display = 'none'; 
-                checkSession(); 
+                if(dbReady) checkSession(); 
             }, 500);
         });
 
@@ -304,22 +303,31 @@
             
             if(!regex.test(user)) return alert("Ник от 3 до 8 символов, латиница/цифры, начинается с @!");
             if(pass.length < 4) return alert("Пароль от 4 символов!");
+            if(!dbReady) return alert("База данных телефона еще загружается. Подождите пару секунд.");
 
-            document.getElementById('loginBtn').innerText = "Подключение...";
-            document.getElementById('loginBtn').disabled = true;
+            const btn = document.getElementById('loginBtn');
+            btn.innerText = "Подключение...";
+            btn.disabled = true;
 
             try {
-                // Замена btoa на encodeURIComponent (чтобы не было ошибок с русским паролем)
                 const passwordHash = encodeURIComponent(pass); 
-                const deviceId = localStorage.getItem('deviceId') || 'dev_' + Math.random().toString(36).substr(2, 9);
-                localStorage.setItem('deviceId', deviceId);
+                let deviceId = localStorage.getItem('deviceId');
+                if (!deviceId) {
+                    deviceId = 'dev_' + Math.random().toString(36).substr(2, 9);
+                    localStorage.setItem('deviceId', deviceId);
+                }
 
-                // Стучимся на сервер
+                // Ставим таймаут 15 секунд (чтобы не висло, если сервер спит)
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 15000); 
+
                 let response = await fetch(SERVER_URL + '/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ nickname: user, passwordHash, deviceId })
+                    body: JSON.stringify({ nickname: user, passwordHash, deviceId }),
+                    signal: controller.signal
                 });
+                clearTimeout(timeoutId);
 
                 // Если 404 - регистрируем
                 if (response.status === 404) {
@@ -329,12 +337,12 @@
                         body: JSON.stringify({ nickname: user, passwordHash, publicKey: 'dummy_pub_key', deviceId })
                     });
                     if (!response.ok) {
-                        const err = await response.json();
-                        throw new Error(err.error || "Ошибка регистрации");
+                        const err = await response.json().catch(() => ({}));
+                        throw new Error(err.error || "Ошибка регистрации (сервер не ответил)");
                     }
                 } else if (!response.ok) {
-                    const err = await response.json();
-                    throw new Error(err.error || "Ошибка входа");
+                    const err = await response.json().catch(() => ({}));
+                    throw new Error(err.error || "Ошибка входа (сервер не ответил)");
                 }
 
                 await saveToDB('vault', 'user_nick', user);
@@ -342,9 +350,15 @@
                 
                 enterApp(user);
             } catch (e) {
-                alert("Ошибка: " + e.message);
-                document.getElementById('loginBtn').innerText = "Войти в топку";
-                document.getElementById('loginBtn').disabled = false;
+                console.error(e);
+                // Проверяем, если это таймаут
+                if (e.name === 'AbortError') {
+                    alert("Ошибка: Сервер слишком долго не отвечает (спит). Попробуйте еще раз.");
+                } else {
+                    alert("Ошибка: " + (e.message || "Неизвестная ошибка сети"));
+                }
+                btn.innerText = "Войти в топку";
+                btn.disabled = false;
             }
         }
 
@@ -356,12 +370,10 @@
                 if (token && nick) {
                     enterApp(nick);
                 } else {
-                    // Если сессии нет, показываем экран входа
                     authScreen.classList.add('active');
                 }
             } catch (e) {
                 console.log("Ошибка проверки сессии:", e);
-                // Принудительно показываем экран входа, даже если БД глючит
                 authScreen.classList.add('active');
             }
         }

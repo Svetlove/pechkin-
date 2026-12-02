@@ -8,7 +8,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
     cors: { origin: "*", methods: ["GET", "POST"] },
-    maxHttpBufferSize: 1e7 // 10 МБ на чанк (для файлов)
+    maxHttpBufferSize: 1e7 
 });
 
 app.use(express.json());
@@ -95,13 +95,22 @@ io.on('connection', (socket) => {
         currentNickname = nickname;
         onlineUsers[currentNickname] = socket.id;
         
-        // Отправляем всем актуальный список онлайна
         io.emit('online_users', Object.keys(onlineUsers));
 
         if (offlineMessages[currentNickname] && offlineMessages[currentNickname].length > 0) {
             offlineMessages[currentNickname].forEach(msg => socket.emit('message', msg));
             delete offlineMessages[currentNickname];
         }
+    });
+
+    socket.on('typing', (data) => {
+        const recipientSocketId = onlineUsers[data.to];
+        if (recipientSocketId) io.to(recipientSocketId).emit('typing', { from: currentNickname });
+    });
+
+    socket.on('stop_typing', (data) => {
+        const recipientSocketId = onlineUsers[data.to];
+        if (recipientSocketId) io.to(recipientSocketId).emit('stop_typing', { from: currentNickname });
     });
 
     socket.on('message', (data) => {
@@ -116,21 +125,20 @@ io.on('connection', (socket) => {
         }
     });
 
-    // Передача файлов (бинарные данные)
+    socket.on('mark_read', (data) => {
+        const recipientSocketId = onlineUsers[data.to];
+        if (recipientSocketId) io.to(recipientSocketId).emit('messages_read', { by: currentNickname });
+    });
+
     socket.on('file_chunk', (data) => {
         const recipientSocketId = onlineUsers[data.to];
         if (recipientSocketId) {
             io.to(recipientSocketId).emit('file_chunk', { 
-                from: currentNickname, 
-                chunk: data.chunk, 
-                filename: data.filename, 
-                filetype: data.filetype, 
-                isLast: data.isLast 
+                from: currentNickname, chunk: data.chunk, filename: data.filename, filetype: data.filetype, isLast: data.isLast 
             });
         }
     });
 
-    // Звонки
     socket.on('call-request', (data) => {
         const recipientSocketId = onlineUsers[data.to];
         if (recipientSocketId) {
@@ -163,7 +171,7 @@ io.on('connection', (socket) => {
     socket.on('disconnect', () => {
         if (currentNickname && onlineUsers[currentNickname] === socket.id) {
             delete onlineUsers[currentNickname];
-            io.emit('online_users', Object.keys(onlineUsers)); // Обновляем статусы при выходе
+            io.emit('online_users', Object.keys(onlineUsers));
         }
     });
 });

@@ -1,697 +1,156 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Печной терминал</title>
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#111111">
-    <!-- Подключаем Socket.io -->
-    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-    
-    <style>
-        :root {
-            --bg: #111111; --text: #888888; --fire1: #ff4500; --fire2: #ff8c00;
-            --app-bg: #1A1A1A; --app-header: #222222; --app-msg-in: #2A2A2A; --app-msg-out: #cc3700;
-            --safe-bottom: env(safe-area-inset-bottom, 0px);
-        }
+const express = require('express');
+const http = require('http');
+const { Server } = require("socket.io");
+const fs = require('fs');
+const path = require('path');
 
-        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+    cors: { origin: "*", methods: ["GET", "POST"] }
+});
 
-        body {
-            background-color: var(--bg); color: var(--text); font-family: 'Courier New', Courier, monospace;
-            height: 100dvh; display: flex; flex-direction: column; overflow: hidden; position: fixed; width: 100%;
-        }
+app.use(express.json());
 
-        /* --- 1. ФЕЙКОВЫЙ ЭКРАН --- */
-        #fake-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: absolute; top: 0; left: 0; width: 100%; height: 100%; transition: opacity 0.5s; background-color: var(--bg); z-index: 100; }
-        .oven-window { width: 200px; height: 150px; background: #000; border: 8px solid #333; border-radius: 10px; position: relative; overflow: hidden; box-shadow: 0 0 50px rgba(255, 69, 0, 0.2); }
-        .fire { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 100px; height: 100px; background: radial-gradient(circle, #ffd700 0%, var(--fire2) 40%, var(--fire1) 80%, transparent 100%); border-radius: 50% 50% 20% 20%; animation: flicker 0.1s infinite alternate; filter: blur(5px); }
-        @keyframes flicker { 0% { transform: translateX(-50%) scale(1); opacity: 0.8; } 100% { transform: translateX(-48%) scale(1.1); opacity: 1; } }
-        .fake-panel { margin-top: 40px; text-align: center; font-size: 12px; letter-spacing: 2px; }
-        .fake-panel h1 { font-size: 18px; color: #555; margin-bottom: 20px; }
-        .secret-trigger { color: #444; cursor: pointer; padding: 10px; display: inline-block; }
-        .secret-trigger:active { color: #666; }
+const USERS_FILE = path.join(__dirname, 'users.json');
+let users = {}; 
+if (fs.existsSync(USERS_FILE)) {
+    try { users = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8')); } catch (e) {}
+}
+function saveUsers() { fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2)); }
 
-        /* --- 2. АВТОРИЗАЦИЯ --- */
-        #auth-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; opacity: 0; transition: opacity 0.3s; z-index: 90; }
-        #auth-screen.active { display: flex; opacity: 1; }
-        .auth-logo { font-size: 40px; margin-bottom: 10px; }
-        .auth-title { font-family: -apple-system, sans-serif; font-size: 24px; color: #fff; margin-bottom: 30px; font-weight: bold; }
-        .input-group { width: 100%; max-width: 300px; margin-bottom: 15px; }
-        .input-group input { width: 100%; padding: 15px; background-color: #2A2A2A; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 16px; outline: none; }
-        .input-group input:focus { border-color: var(--fire1); }
-        .btn-login { width: 100%; max-width: 300px; padding: 15px; background-color: var(--fire1); color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; margin-top: 10px; cursor: pointer; }
-        .btn-login:disabled { opacity: 0.5; }
+const onlineUsers = {}; 
+const offlineMessages = {}; 
+const blockedDevices = {}; 
+const foreignAttempts = {};
 
-        /* --- 3. КОНТАКТЫ --- */
-        #app-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 10; font-family: -apple-system, sans-serif; }
-        #app-screen.active { display: flex; }
-        .app-header { height: 60px; background-color: var(--app-header); display: flex; align-items: center; justify-content: space-between; padding: 0 15px; border-bottom: 1px solid #333; flex-shrink: 0; }
-        .header-title { color: #fff; font-weight: bold; font-size: 18px; }
-        .header-btn { background: none; border: none; color: var(--fire1); font-size: 20px; cursor: pointer; padding: 5px; }
-        .contacts-list { flex: 1; overflow-y: auto; padding: 10px; }
-        .contact-item { display: flex; align-items: center; padding: 15px; background-color: var(--app-msg-in); border-radius: 10px; margin-bottom: 10px; cursor: pointer; }
-        .contact-avatar { width: 40px; height: 40px; background-color: var(--fire1); border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-weight: bold; margin-right: 15px; }
-        .contact-info { flex: 1; }
-        .contact-name { color: #fff; font-size: 16px; margin-bottom: 3px; }
-        .contact-msg { color: #888; font-size: 13px; }
+function isDeviceBlocked(deviceId) {
+    if (blockedDevices[deviceId] && blockedDevices[deviceId] > Date.now()) return true;
+    if (blockedDevices[deviceId] && blockedDevices[deviceId] <= Date.now()) delete blockedDevices[deviceId];
+    return false;
+}
 
-        /* --- 4. ЧАТ --- */
-        #chat-view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 20; transform: translateX(100%); transition: transform 0.3s; }
-        #chat-view.active { display: flex; transform: translateX(0); }
-        .chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
-        .msg-bubble { max-width: 80%; padding: 10px 15px; border-radius: 15px; font-size: 15px; line-height: 1.4; word-wrap: break-word; }
-        .msg-in { background-color: var(--app-msg-in); color: #fff; align-self: flex-start; border-bottom-left-radius: 2px; }
-        .msg-out { background-color: var(--app-msg-out); color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
-        .msg-system { background-color: #333; color: #ff8c00; align-self: center; font-size: 13px; text-align: center; border-radius: 10px; padding: 5px 15px; margin: 5px 0; }
-        .chat-input-area { display: flex; padding: 10px; padding-bottom: calc(10px + var(--safe-bottom)); background-color: var(--app-header); border-top: 1px solid #333; align-items: center; gap: 8px; }
-        .chat-input-area input[type="text"] { flex: 1; padding: 12px; border-radius: 20px; border: none; background-color: #333; color: #fff; font-size: 15px; outline: none; }
-        .chat-input-area button { width: 45px; height: 45px; border-radius: 50%; border: none; background-color: var(--fire1); color: #fff; font-size: 20px; cursor: pointer; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
-        .btn-attach { background-color: transparent !important; color: var(--fire1) !important; font-size: 24px !important; width: 35px !important; }
+// --- HTTP API ---
+app.post('/register', (req, res) => {
+    const { nickname, passwordHash, publicKey, deviceId } = req.body;
+    if (!nickname || !passwordHash || !publicKey || !deviceId) return res.status(400).json({ error: "Все поля обязательны" });
+    if (isDeviceBlocked(deviceId)) return res.status(403).json({ error: "Устройство заблокировано" });
+    if (users[nickname]) return res.status(409).json({ error: "Ник занят" });
 
-        /* --- 5. НАСТРОЙКИ --- */
-        #settings-view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 30; padding: 20px; padding-bottom: calc(20px + var(--safe-bottom)); overflow-y: auto; }
-        #settings-view.active { display: flex; }
-        .settings-profile { display: flex; flex-direction: column; align-items: center; margin-top: 20px; margin-bottom: 30px; }
-        .settings-avatar { width: 80px; height: 80px; background-color: var(--fire1); border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-size: 32px; font-weight: bold; margin-bottom: 15px; }
-        .settings-nick { color: #fff; font-size: 22px; font-weight: bold; }
-        .settings-btn { width: 100%; padding: 15px; background-color: var(--app-msg-in); border: none; border-radius: 10px; color: #fff; font-size: 16px; text-align: left; margin-bottom: 10px; cursor: pointer; font-weight: bold; }
-        .btn-burn { width: 100%; padding: 15px; background-color: #8b0000; border: none; border-radius: 10px; color: #fff; font-size: 16px; text-align: center; margin-top: 30px; cursor: pointer; font-weight: bold; }
+    users[nickname] = { passwordHash, publicKey, trustedDeviceId: deviceId, createdAt: Date.now() };
+    saveUsers();
+    res.json({ success: true });
+});
 
-        /* --- 6. ЭКРАНЫ ЗВОНКОВ (VoIP) --- */
-        .call-overlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: rgba(17, 17, 17, 0.95); z-index: 999;
-            display: none; flex-direction: column; align-items: center; justify-content: center;
-            font-family: -apple-system, sans-serif;
-        }
-        .call-overlay.active { display: flex; }
-        .call-avatar { width: 100px; height: 100px; background-color: var(--fire1); border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-size: 40px; font-weight: bold; margin-bottom: 20px; }
-        .call-name { color: #fff; font-size: 28px; font-weight: bold; margin-bottom: 10px; }
-        .call-status { color: #aaa; font-size: 16px; margin-bottom: 40px; }
-        .call-timer { color: #24C950; font-size: 24px; font-weight: bold; margin-bottom: 40px; font-variant-numeric: tabular-nums; }
-        
-        .call-actions { display: flex; gap: 30px; }
-        .call-btn {
-            width: 70px; height: 70px; border-radius: 50%; border: none; font-size: 30px;
-            display: flex; justify-content: center; align-items: center; cursor: pointer; color: white;
-        }
-        .btn-call-accept { background-color: #24C950; }
-        .btn-call-decline { background-color: #E53935; }
-        .btn-call-mute { background-color: #333; }
-        .btn-call-mute.muted { background-color: #E53935; }
-    </style>
-</head>
-<body>
+app.post('/login', (req, res) => {
+    const { nickname, passwordHash, deviceId } = req.body;
+    if (!nickname || !passwordHash || !deviceId) return res.status(400).json({ error: "Все поля обязательны" });
+    if (isDeviceBlocked(deviceId)) return res.status(403).json({ error: "Устройство заблокировано" });
 
-    <!-- 1. ФЕЙКОВЫЙ ЭКРАН -->
-    <div id="fake-screen">
-        <div class="oven-window"><div class="fire"></div></div>
-        <div class="fake-panel">
-            <h1>СИСТЕМА ОБОГРЕВА</h1>
-            <p>ТЕМПЕРАТУРА: <span style="color:var(--fire1)">850°C</span></p>
-            <p>СТАТУС: <span style="color:green">НОРМА</span></p><br><br>
-            <p>Разработчик: <span class="secret-trigger" id="secretBtn">Н.В.Печкин.</span></p>
-        </div>
-    </div>
+    const user = users[nickname];
+    if (!user) return res.status(404).json({ error: "Пользователь не найден" });
 
-    <!-- 2. АВТОРИЗАЦИЯ -->
-    <div id="auth-screen">
-        <div class="auth-logo">🔥</div>
-        <div class="auth-title">Вход в Печкин</div>
-        <div class="input-group"><input type="text" id="username" placeholder="Ник (например, @vovan)" maxlength="9"></div>
-        <div class="input-group"><input type="password" id="password" placeholder="Пароль"></div>
-        <button class="btn-login" onclick="login()" id="loginBtn">Войти в топку</button>
-    </div>
-
-    <!-- 3. КОНТАКТЫ -->
-    <div id="app-screen">
-        <div class="app-header">
-            <div class="header-title">Печкин</div>
-            <div>
-                <button class="header-btn" onclick="addContactPrompt()" style="margin-right: 10px;">➕</button>
-                <button class="header-btn" onclick="openSettings()">⚙️</button>
-            </div>
-        </div>
-        <div class="contacts-list" id="contactsList">
-            <!-- Контакты будут здесь -->
-        </div>
-    </div>
-
-    <!-- 4. ЧАТ -->
-    <div id="chat-view">
-        <div class="app-header">
-            <button class="header-btn" onclick="closeChat()">← Назад</button>
-            <div class="header-title" style="font-size: 16px;" id="chat-header-name">@user</div>
-            <button class="header-btn" onclick="startCall()" id="callBtn" style="font-size: 24px;">📞</button>
-        </div>
-        <div class="chat-messages" id="chatMessages"></div>
-        <div class="chat-input-area">
-            <input type="file" id="fileInput" style="display: none;" onchange="handleFileSelect(event)">
-            <button class="btn-attach" onclick="document.getElementById('fileInput').click()">📎</button>
-            <input type="text" placeholder="Сообщение..." id="msgInput" onkeydown="handleEnter(event)">
-            <button onclick="sendMessage()">➤</button>
-        </div>
-    </div>
-
-    <!-- 5. НАСТРОЙКИ -->
-    <div id="settings-view">
-        <div class="app-header" style="background: none; border: none; padding: 0; margin-bottom: 20px;">
-            <button class="header-btn" onclick="closeSettings()">← Назад</button>
-        </div>
-        <div class="settings-profile">
-            <div class="settings-avatar" id="settings-avatar">?</div>
-            <div class="settings-nick" id="settings-nick">@user</div>
-        </div>
-        <button class="settings-btn" onclick="logout()">🚪 Выйти (сохранить ключи)</button>
-        <button class="btn-burn" onclick="burnEverything()">🔥 ВСЁ В ТОПКУ (Сжечь всё)</button>
-    </div>
-
-    <!-- 6. ЭКРАНЫ ЗВОНКОВ -->
-    <!-- Входящий звонок -->
-    <div class="call-overlay" id="incoming-call-screen">
-        <div class="call-avatar" id="incoming-avatar">?</div>
-        <div class="call-name" id="incoming-name">@user</div>
-        <div class="call-status">Входящий звонок...</div>
-        <div class="call-actions">
-            <button class="call-btn btn-call-decline" onclick="declineCall()">✖</button>
-            <button class="call-btn btn-call-accept" onclick="acceptCall()">📞</button>
-        </div>
-    </div>
-
-    <!-- Активный звонок -->
-    <div class="call-overlay" id="active-call-screen">
-        <div class="call-avatar" id="active-avatar">?</div>
-        <div class="call-name" id="active-name">@user</div>
-        <div class="call-timer" id="call-timer">00:00</div>
-        <div class="call-actions" style="margin-bottom: 30px;">
-            <button class="call-btn btn-call-mute" id="mute-btn" onclick="toggleMute()">🎤</button>
-            <button class="call-btn btn-call-decline" onclick="endCall()">✖</button>
-        </div>
-    </div>
-
-    <script>
-        // ==========================================
-        // 1. ПЕРЕМЕННЫЕ И НАСТРОЙКИ
-        // ==========================================
-        const SERVER_URL = 'http://localhost:3000'; // ЗАМЕНИ НА СВОЙ АДРЕС СЕРВЕРА НА RENDER!
-        let socket;
-        let currentUser = null;
-        let currentChatUser = null;
-        let localContacts = []; // Список контактов (сохраняется в IndexedDB)
-
-        // WebRTC переменные
-        let peerConnection = null;
-        let localStream = null;
-        let incomingCallData = null;
-        let callTimerInterval = null;
-        let callSeconds = 0;
-        let isMuted = false;
-
-        const rtcConfig = { 
-            iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] // Бесплатный STUN сервер Google
-        };
-
-        // ==========================================
-        // 2. БАЗА ДАННЫХ (IndexedDB)
-        // ==========================================
-        let db;
-        const request = indexedDB.open("PechkinDB", 2); // Версия увеличена до 2 (добавили чаты)
-        
-        request.onupgradeneeded = function(event) {
-            db = event.target.result;
-            if (!db.objectStoreNames.contains('vault')) db.createObjectStore('vault', { keyPath: 'id' });
-            if (!db.objectStoreNames.contains('chats')) db.createObjectStore('chats', { keyPath: 'id' });
-            if (!db.objectStoreNames.contains('history')) {
-                const historyStore = db.createObjectStore('history', { keyPath: 'msgId', autoIncrement: true });
-                historyStore.createIndex('chatId', 'chatId', { unique: false });
-            }
-        };
-        request.onsuccess = function(event) { db = event.target.result; checkSession(); };
-
-        function saveToDB(storeName, key, value) {
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction([storeName], "readwrite");
-                const store = tx.objectStore(storeName);
-                let req;
-                if (store.keyPath === 'msgId') {
-                    req = store.put(value); // Для истории autoIncrement
-                } else {
-                    req = store.put({ id: key, data: value });
-                }
-                req.onsuccess = () => resolve(); req.onerror = () => reject(req.error);
-            });
-        }
-        function getFromDB(storeName, key) {
-            return new Promise((resolve, reject) => {
-                const req = db.transaction([storeName], "readonly").objectStore(storeName).get(key);
-                req.onsuccess = () => resolve(req.result ? (req.result.data || req.result) : null); 
-                req.onerror = () => reject(req.error);
-            });
-        }
-        function getAllFromDB(storeName) {
-            return new Promise((resolve, reject) => {
-                const req = db.transaction([storeName], "readonly").objectStore(storeName).getAll();
-                req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
-            });
-        }
-        function getHistoryFromDB(chatId) {
-            return new Promise((resolve, reject) => {
-                const req = db.transaction(["history"], "readonly").objectStore("history").index("chatId").getAll(chatId);
-                req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
-            });
-        }
-        function clearAllDB() {
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction(["vault", "chats", "history"], "readwrite");
-                tx.objectStore("vault").clear();
-                tx.objectStore("chats").clear();
-                tx.objectStore("history").clear();
-                tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
-            });
-        }
-
-        // ==========================================
-        // 3. UI ПЕРЕКЛЮЧЕНИЕ
-        // ==========================================
-        const fakeScreen = document.getElementById('fake-screen');
-        const authScreen = document.getElementById('auth-screen');
-        const appScreen = document.getElementById('app-screen');
-        const chatView = document.getElementById('chat-view');
-        const settingsView = document.getElementById('settings-view');
-
-        document.getElementById('secretBtn').addEventListener('click', () => {
-            fakeScreen.style.opacity = '0';
-            setTimeout(() => { fakeScreen.style.display = 'none'; checkSession(); }, 500);
-        });
-
-        // ==========================================
-        // 4. АВТОРИЗАЦИЯ И СЕТЬ
-        // ==========================================
-        async function login() {
-            const user = document.getElementById('username').value.trim();
-            const pass = document.getElementById('password').value;
-            const regex = /^@[a-zA-Z0-9]{3,8}$/;
-            
-            if(!regex.test(user)) return alert("Ник от 3 до 8 символов, латиница/цифры, начинается с @!");
-            if(pass.length < 4) return alert("Пароль от 4 символов!");
-
-            document.getElementById('loginBtn').innerText = "Подключение...";
-            document.getElementById('loginBtn').disabled = true;
-
-            try {
-                // Имитация хэширования (в реальности используем SubtleCrypto)
-                const passwordHash = btoa(pass); 
-                const deviceId = localStorage.getItem('deviceId') || 'dev_' + Math.random().toString(36).substr(2, 9);
-                localStorage.setItem('deviceId', deviceId);
-
-                // Запрос на сервер (для теста можно закомментировать и работать локально)
-                const response = await fetch(SERVER_URL + '/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ nickname: user, passwordHash, deviceId })
-                });
-
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.error || "Ошибка входа");
-
-                // Сохраняем сессию
-                await saveToDB('vault', 'user_nick', user);
-                await saveToDB('vault', 'session_token', 'active_' + Date.now());
-                
-                enterApp(user);
-            } catch (e) {
-                alert("Ошибка: " + e.message);
-                document.getElementById('loginBtn').innerText = "Войти в топку";
-                document.getElementById('loginBtn').disabled = false;
-            }
-        }
-
-        async function checkSession() {
-            const token = await getFromDB('vault', 'session_token');
-            const nick = await getFromDB('vault', 'user_nick');
-            if (token && nick) enterApp(nick);
-            else authScreen.classList.add('active');
-        }
-
-        async function enterApp(nick) {
-            currentUser = nick;
-            authScreen.classList.remove('active');
-            appScreen.classList.add('active');
-            
-            document.getElementById('settings-nick').innerText = nick;
-            document.getElementById('settings-avatar').innerText = nick.charAt(1).toUpperCase();
-
-            await loadContacts();
-            initSocket();
-        }
-
-        function initSocket() {
-            socket = io(SERVER_URL);
-
-            socket.on('connect', () => {
-                socket.emit('auth', { nickname: currentUser });
-            });
-
-            socket.on('message', (data) => {
-                handleIncomingMessage(data);
-            });
-
-            // --- ОБРАБОТКА ЗВОНКОВ ---
-            socket.on('call-request', (data) => {
-                incomingCallData = data;
-                document.getElementById('incoming-name').innerText = data.from;
-                document.getElementById('incoming-avatar').innerText = data.from.charAt(1).toUpperCase();
-                document.getElementById('incoming-call-screen').classList.add('active');
-                // Вибрация (если поддерживается)
-                if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
-            });
-
-            socket.on('call-accepted', async (data) => {
-                document.getElementById('incoming-call-screen').classList.remove('active');
-                document.getElementById('active-call-screen').classList.add('active');
-                document.getElementById('active-name').innerText = data.from;
-                document.getElementById('active-avatar').innerText = data.from.charAt(1).toUpperCase();
-                
-                await setupWebRTC();
-                const offer = await peerConnection.createOffer();
-                await peerConnection.setLocalDescription(offer);
-                socket.emit('ice-candidate', { to: data.from, candidate: offer }); // Отправляем Offer через ice-candidate (упрощенно)
-                startCallTimer();
-            });
-
-            socket.on('call-declined', (data) => {
-                alert("Звонок отклонен или нет ответа.");
-                cleanupCall();
-            });
-
-            socket.on('call-ended', (data) => {
-                cleanupCall();
-            });
-
-            socket.on('ice-candidate', async (data) => {
-                if (peerConnection && data.candidate) {
-                    try {
-                        await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
-                    } catch (e) {
-                        // Игнорируем ошибки приема кандидатов
-                    }
-                }
-            });
-
-            socket.on('call-error', (data) => {
-                alert(data.message); // Абонент не в сети
-                cleanupCall();
-            });
-        }
-
-        // ==========================================
-        // 5. ЛОГИКА ЧАТА И КОНТАКТОВ
-        // ==========================================
-        async function loadContacts() {
-            localContacts = await getAllFromDB('chats') || [];
-            renderContacts();
-        }
-
-        function renderContacts() {
-            const list = document.getElementById('contactsList');
-            list.innerHTML = '';
-            localContacts.forEach(c => {
-                const div = document.createElement('div');
-                div.className = 'contact-item';
-                div.onclick = () => openChat(c.id);
-                div.innerHTML = `
-                    <div class="contact-avatar">${c.id.charAt(1).toUpperCase()}</div>
-                    <div class="contact-info">
-                        <div class="contact-name">${c.id}</div>
-                        <div class="contact-msg">Нажмите, чтобы открыть</div>
-                    </div>
-                `;
-                list.appendChild(div);
-            });
-        }
-
-        async function addContactPrompt() {
-            const nick = prompt("Введите ник друга (например, @vovan):");
-            if (nick && nick.startsWith('@')) {
-                await saveToDB('chats', nick, { id: nick, addedAt: Date.now() });
-                await loadContacts();
-            }
-        }
-
-        async function openChat(nickname) {
-            currentChatUser = nickname;
-            document.getElementById('chat-header-name').innerText = nickname;
-            chatView.classList.add('active');
-            
-            // Загружаем историю
-            const messages = await getHistoryFromDB(nickname);
-            const container = document.getElementById('chatMessages');
-            container.innerHTML = '';
-            
-            messages.sort((a,b) => a.timestamp - b.timestamp).forEach(msg => {
-                renderMessageUI(msg, false);
-            });
-            
-            setTimeout(() => { container.scrollTop = container.scrollHeight; }, 50);
-        }
-
-        function closeChat() { chatView.classList.remove('active'); }
-
-        function handleEnter(event) { if (event.key === 'Enter') sendMessage(); }
-
-        async function sendMessage() {
-            const input = document.getElementById('msgInput');
-            const text = input.value.trim();
-            if (!text || !currentChatUser) return;
-
-            const msgData = {
-                to: currentChatUser, from: currentUser, text: text, type: 'text',
-                timestamp: Date.now(), msgId: Date.now().toString() + Math.random()
-            };
-
-            // Сохраняем локально
-            await saveToDB('history', null, { ...msgData, chatId: currentChatUser });
-            renderMessageUI(msgData, true);
-            
-            // Отправляем на сервер
-            if (socket) socket.emit('message', msgData);
-            
-            input.value = '';
-        }
-
-        async function handleIncomingMessage(data) {
-            // Сохраняем в историю
-            await saveToDB('history', null, { ...data, chatId: data.from });
-            
-            // Если открыт этот чат - рендерим
-            if (currentChatUser === data.from) {
-                renderMessageUI(data, false);
+    if (user.passwordHash !== passwordHash) {
+        if (user.trustedDeviceId === deviceId) {
+            user.failedAttempts = (user.failedAttempts || 0) + 1;
+            if (user.failedAttempts >= 5) {
+                delete users[nickname];
+                saveUsers();
+                return res.status(403).json({ error: "Аккаунт уничтожен из-за 5 неверных попыток." });
             } else {
-                // TODO: Показать уведомление (бейдж)
+                saveUsers();
+                return res.status(401).json({ error: `Неверный пароль. Осталось попыток: ${5 - user.failedAttempts}` });
             }
-        }
-
-        function renderMessageUI(msg, isOut) {
-            const container = document.getElementById('chatMessages');
-            const div = document.createElement('div');
+        } else {
+            if (!foreignAttempts[deviceId]) foreignAttempts[deviceId] = {};
+            if (!foreignAttempts[deviceId][nickname]) foreignAttempts[deviceId][nickname] = 0;
+            foreignAttempts[deviceId][nickname]++;
             
-            if (msg.type === 'system') {
-                div.className = 'msg-bubble msg-system';
-                div.innerText = msg.text;
-            } else {
-                div.className = `msg-bubble ${isOut ? 'msg-out' : 'msg-in'}`;
-                div.innerText = msg.text;
+            if (foreignAttempts[deviceId][nickname] >= 5) {
+                blockedDevices[deviceId] = Date.now() + 60 * 60 * 1000;
+                delete foreignAttempts[deviceId][nickname];
+                return res.status(403).json({ error: "Блокировка на 1 час." });
             }
-            
-            container.appendChild(div);
-            container.scrollTop = container.scrollHeight;
+            return res.status(401).json({ error: "Неверный пароль." });
         }
+    }
 
-        function handleFileSelect(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            // Заглушка для файлов
-            const msgData = { to: currentChatUser, from: currentUser, text: `📄 Файл: ${file.name}`, type: 'file', timestamp: Date.now() };
-            saveToDB('history', null, { ...msgData, chatId: currentChatUser });
-            renderMessageUI(msgData, true);
-            event.target.value = '';
+    if (user.failedAttempts) { user.failedAttempts = 0; saveUsers(); }
+    if (foreignAttempts[deviceId] && foreignAttempts[deviceId][nickname]) delete foreignAttempts[deviceId][nickname];
+    res.json({ success: true, nickname: nickname });
+});
+
+// --- WEBSOCKET ---
+io.on('connection', (socket) => {
+    let currentNickname = null;
+
+    socket.on('auth', (data) => {
+        const { nickname } = data;
+        if (!users[nickname]) return socket.emit('error_msg', { text: "Пользователь не найден" });
+
+        currentNickname = nickname;
+        onlineUsers[currentNickname] = socket.id;
+        
+        // Отдаем офлайн сообщения и пропущенные звонки
+        if (offlineMessages[currentNickname] && offlineMessages[currentNickname].length > 0) {
+            offlineMessages[currentNickname].forEach(msg => socket.emit('message', msg));
+            delete offlineMessages[currentNickname];
         }
+    });
 
-        // ==========================================
-        // 6. ЗВОНКИ (WebRTC)
-        // ==========================================
-        async function setupWebRTC() {
-            localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-            
-            peerConnection = new RTCPeerConnection(rtcConfig);
-            
-            // Добавляем наши аудиодорожки
-            localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
-
-            // Получаем аудиодорожки собеседника
-            peerConnection.ontrack = (event) => {
-                const remoteAudio = new Audio();
-                remoteAudio.srcObject = event.streams[0];
-                remoteAudio.play();
-            };
-
-            // Обмен ICE-кандидатами
-            peerConnection.onicecandidate = (event) => {
-                if (event.candidate) {
-                    socket.emit('ice-candidate', { to: currentChatUser, candidate: event.candidate });
-                }
-            };
+    socket.on('message', (data) => {
+        if (!currentNickname) return; 
+        const recipientSocketId = onlineUsers[data.to];
+        if (recipientSocketId) {
+            io.to(recipientSocketId).emit('message', data);
+        } else {
+            if (!offlineMessages[data.to]) offlineMessages[data.to] = [];
+            offlineMessages[data.to].push(data);
+            if (offlineMessages[data.to].length > 100) offlineMessages[data.to].shift();
         }
+    });
 
-        async function startCall() {
-            if (!currentChatUser) return;
+    // --- СИГНАЛИНГ ДЛЯ ЗВОНКОВ (WebRTC) ---
+    socket.on('call-request', (data) => {
+        const recipientSocketId = onlineUsers[data.to];
+        if (recipientSocketId) {
+            io.to(recipientSocketId).emit('call-request', data);
+        } else {
+            // Если офлайн - отправляем отправителю ошибку
+            socket.emit('call-error', { message: "Абонент не в сети" });
             
-            document.getElementById('active-call-screen').classList.add('active');
-            document.getElementById('active-name').innerText = currentChatUser;
-            document.getElementById('active-avatar').innerText = currentChatUser.charAt(1).toUpperCase();
-            document.getElementById('call-timer').innerText = "Вызов...";
-            
-            await setupWebRTC();
-            const offer = await peerConnection.createOffer();
-            await peerConnection.setLocalDescription(offer);
-            
-            // Отправляем запрос
-            socket.emit('call-request', { to: currentChatUser, from: currentUser, offer: offer });
-            
-            // Таймаут 30 секунд (если не ответят)
-            setTimeout(() => {
-                if (document.getElementById('call-timer').innerText === "Вызов...") {
-                    socket.emit('call-ended', { to: currentChatUser });
-                    saveToDB('history', null, { 
-                        to: currentChatUser, from: currentUser, chatId: currentChatUser, 
-                        text: `📞 Нет ответа`, type: 'system', timestamp: Date.now() 
-                    });
-                    alert("Абонент не отвечает.");
-                    cleanupCall();
-                }
-            }, 30000);
+            // А получателю кладем в офлайн-историю сообщение о пропущенном
+            if (!offlineMessages[data.to]) offlineMessages[data.to] = [];
+            offlineMessages[data.to].push({ 
+                to: data.to, from: data.from, type: 'system', text: '📞 Пропущенный звонок (офлайн)' 
+            });
         }
+    });
 
-        async function acceptCall() {
-            document.getElementById('incoming-call-screen').classList.remove('active');
-            document.getElementById('active-call-screen').classList.add('active');
-            
-            currentChatUser = incomingCallData.from; // Запоминаем, с кем говорим
-            
-            await setupWebRTC();
-            
-            // Получаем Offer от звонящего (в реальном WebRTC он передается иначе, но мы используем упрощенный формат)
-            const offer = incomingCallData.offer;
-            await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-            
-            const answer = await peerConnection.createAnswer();
-            await peerConnection.setLocalDescription(answer);
-            
-            socket.emit('call-accepted', { to: incomingCallData.from, from: currentUser, answer: answer });
-            // Отправляем свой Answer через ICE
-            socket.emit('ice-candidate', { to: incomingCallData.from, candidate: answer });
-            
-            startCallTimer();
-            incomingCallData = null;
-        }
+    socket.on('call-accepted', (data) => {
+        const recipientSocketId = onlineUsers[data.to];
+        if (recipientSocketId) io.to(recipientSocketId).emit('call-accepted', data);
+    });
 
-        function declineCall() {
-            if (incomingCallData) {
-                socket.emit('call-declined', { to: incomingCallData.from });
-                // Сохраняем пропущенный
-                saveToDB('history', null, { 
-                    to: currentUser, from: incomingCallData.from, chatId: incomingCallData.from, 
-                    text: `📞 Пропущенный звонок`, type: 'system', timestamp: Date.now() 
-                });
-            }
-            document.getElementById('incoming-call-screen').classList.remove('active');
-            incomingCallData = null;
-        }
+    socket.on('call-declined', (data) => {
+        const recipientSocketId = onlineUsers[data.to];
+        if (recipientSocketId) io.to(recipientSocketId).emit('call-declined', data);
+    });
 
-        function endCall() {
-            if (currentChatUser) {
-                socket.emit('call-ended', { to: currentChatUser });
-            }
-            cleanupCall();
-        }
+    socket.on('ice-candidate', (data) => {
+        const recipientSocketId = onlineUsers[data.to];
+        if (recipientSocketId) io.to(recipientSocketId).emit('ice-candidate', data);
+    });
 
-        function cleanupCall() {
-            document.getElementById('incoming-call-screen').classList.remove('active');
-            document.getElementById('active-call-screen').classList.remove('active');
-            
-            if (peerConnection) {
-                peerConnection.close();
-                peerConnection = null;
-            }
-            if (localStream) {
-                localStream.getTracks().forEach(track => track.stop());
-                localStream = null;
-            }
-            if (callTimerInterval) clearInterval(callTimerInterval);
-            callSeconds = 0;
-            isMuted = false;
-            document.getElementById('mute-btn').classList.remove('muted');
-        }
+    socket.on('call-ended', (data) => {
+        const recipientSocketId = onlineUsers[data.to];
+        if (recipientSocketId) io.to(recipientSocketId).emit('call-ended', data);
+    });
 
-        function startCallTimer() {
-            callSeconds = 0;
-            document.getElementById('call-timer').innerText = "00:00";
-            document.getElementById('call-timer').style.color = "#24C950";
-            
-            callTimerInterval = setInterval(() => {
-                callSeconds++;
-                let mins = Math.floor(callSeconds / 60);
-                let secs = callSeconds % 60;
-                document.getElementById('call-timer').innerText = 
-                    `${mins < 10 ? '0'+mins : mins}:${secs < 10 ? '0'+secs : secs}`;
-            }, 1000);
-        }
+    socket.on('disconnect', () => {
+        if (currentNickname && onlineUsers[currentNickname] === socket.id) delete onlineUsers[currentNickname];
+    });
+});
 
-        function toggleMute() {
-            if (localStream) {
-                const audioTrack = localStream.getAudioTracks()[0];
-                audioTrack.enabled = !audioTrack.enabled;
-                isMuted = !isMuted;
-                document.getElementById('mute-btn').classList.toggle('muted', isMuted);
-            }
-        }
-
-        // ==========================================
-        // 7. НАСТРОЙКИ И СЖИГАНИЕ
-        // ==========================================
-        function openSettings() { settingsView.classList.add('active'); }
-        function closeSettings() { settingsView.classList.remove('active'); }
-
-        async function logout() {
-            if(socket) socket.disconnect();
-            await saveToDB('vault', 'session_token', null);
-            appScreen.classList.remove('active');
-            settingsView.classList.remove('active');
-            chatView.classList.remove('active');
-            document.getElementById('username').value = '';
-            document.getElementById('password').value = '';
-            document.getElementById('loginBtn').innerText = "Войти в топку";
-            document.getElementById('loginBtn').disabled = false;
-            authScreen.classList.add('active');
-        }
-
-        async function burnEverything() {
-            if (confirm("🔥 ТОЧНО ХОЧЕШЬ ВСЕ СЖЕЧЬ?\n\nВся переписка, ключи и аккаунт будут удалены НАВСЕГДА.")) {
-                await clearAllDB();
-                if(socket) socket.disconnect();
-                appScreen.classList.remove('active');
-                settingsView.classList.remove('active');
-                chatView.classList.remove('active');
-                authScreen.classList.remove('active');
-                document.getElementById('username').value = '';
-                document.getElementById('password').value = '';
-                fakeScreen.style.display = 'flex';
-                setTimeout(() => { fakeScreen.style.opacity = '1'; }, 50);
-            }
-        }
-    </script>
-</body>
-</html>
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log(`🔥 Сервер Печкин (с VoIP) запущен на порту ${PORT}`));

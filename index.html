@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#111111">
     
-    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
     
     <style>
         :root {
@@ -100,7 +100,6 @@
 
     <audio id="remoteAudio" autoplay></audio>
 
-    <!-- 1. ФЕЙКОВЫЙ ЭКРАН -->
     <div id="fake-screen">
         <div class="oven-window"><div class="fire"></div></div>
         <div class="fake-panel">
@@ -111,7 +110,6 @@
         </div>
     </div>
 
-    <!-- 2. АВТОРИЗАЦИЯ -->
     <div id="auth-screen">
         <div class="auth-logo">🔥</div>
         <div class="auth-title">Вход в Печкин</div>
@@ -120,7 +118,6 @@
         <button class="btn-login" onclick="login()" id="loginBtn">Войти в топку</button>
     </div>
 
-    <!-- 3. КОНТАКТЫ -->
     <div id="app-screen">
         <div class="app-header">
             <div class="header-title">Печкин</div>
@@ -132,7 +129,6 @@
         <div class="contacts-list" id="contactsList"></div>
     </div>
 
-    <!-- 4. ЧАТ -->
     <div id="chat-view">
         <div class="app-header">
             <button class="header-btn" onclick="closeChat()">← Назад</button>
@@ -148,7 +144,6 @@
         </div>
     </div>
 
-    <!-- 5. НАСТРОЙКИ -->
     <div id="settings-view">
         <div class="app-header" style="background: none; border: none; padding: 0; margin-bottom: 20px;">
             <button class="header-btn" onclick="closeSettings()">← Назад</button>
@@ -161,7 +156,6 @@
         <button class="btn-burn" onclick="burnEverything()">🔥 ВСЁ В ТОПКУ (Сжечь всё)</button>
     </div>
 
-    <!-- 6. ЗВОНКИ -->
     <div class="call-overlay" id="incoming-call-screen">
         <div class="call-avatar" id="incoming-avatar">?</div>
         <div class="call-name" id="incoming-name">@user</div>
@@ -183,15 +177,19 @@
     </div>
 
     <script>
-        // ==========================================
-        // 1. НАСТРОЙКИ И ПЕРЕМЕННЫЕ
-        // ==========================================
+        window.onerror = function(msg, url, line) {
+            alert("Ошибка JS: " + msg + "\nСтрока: " + line);
+            return false;
+        };
+
         const SERVER_URL = window.location.origin;
         let socket;
         let currentUser = null;
         let currentChatUser = null;
         let localContacts = [];
+        let incomingFile = { chunks: [], meta: null };
 
+        // WebRTC (Звонки)
         let peerConnection = null;
         let localStream = null;
         let incomingCallData = null;
@@ -200,16 +198,13 @@
         let callSeconds = 0;
         let isMuted = false;
         let iceCandidatesQueue = [];
-
         const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
-        // ==========================================
-        // 2. БАЗА ДАННЫХ (IndexedDB) - ЗАЩИЩЕННАЯ ВЕРСИЯ
-        // ==========================================
+        // БАЗА ДАННЫХ
         let db;
-        let dbReady = false;
+        // ВАЖНО: Версия 4! Чтобы не было конфликта со старой базой
+        const request = indexedDB.open("PechkinDB", 4); 
         
-        const request = indexedDB.open("PechkinDB", 2); 
         request.onupgradeneeded = function(event) {
             db = event.target.result;
             if (!db.objectStoreNames.contains('vault')) db.createObjectStore('vault', { keyPath: 'id' });
@@ -221,64 +216,58 @@
         };
         request.onsuccess = function(event) { 
             db = event.target.result; 
-            dbReady = true;
             checkSession(); 
         };
-        request.onerror = function(event) {
-            console.error("Ошибка БД:", event.target.error);
-            alert("Не удалось открыть базу данных браузера. Возможно, включен режим Инкогнито.");
-        };
+        request.onerror = function(event) { console.error("Ошибка IndexedDB:", event.target.error); };
 
-        // Функции работы с БД (теперь всегда кидают объект Error, а не строку)
+        // Защищенные функции работы с БД (ТЕПЕРЬ С ПРАВИЛЬНЫМИ ОШИБКАМИ)
         function saveToDB(storeName, key, value) {
             return new Promise((resolve, reject) => {
-                if (!dbReady) return reject(new Error("База данных еще не готова"));
+                if (!db) return reject(new Error("База данных не готова"));
                 const tx = db.transaction([storeName], "readwrite");
                 const store = tx.objectStore(storeName);
                 let req = store.keyPath === 'msgId' ? store.put(value) : store.put({ id: key, data: value });
-                req.onsuccess = () => resolve(); 
-                req.onerror = () => reject(new Error(req.error?.message || "Ошибка сохранения в БД"));
+                req.onsuccess = () => resolve(); req.onerror = () => reject(req.error);
             });
         }
         function getFromDB(storeName, key) {
             return new Promise((resolve, reject) => {
-                if (!dbReady) return reject(new Error("База данных еще не готова"));
+                if (!db) return reject(new Error("База данных не готова"));
                 const req = db.transaction([storeName], "readonly").objectStore(storeName).get(key);
                 req.onsuccess = () => resolve(req.result ? (req.result.data || req.result) : null); 
-                req.onerror = () => reject(new Error("Ошибка чтения из БД"));
+                req.onerror = () => reject(req.error);
             });
         }
         function getAllFromDB(storeName) {
             return new Promise((resolve, reject) => {
-                if (!dbReady) return reject(new Error("База данных еще не готова"));
+                if (!db) return reject(new Error("База данных не готова"));
                 const req = db.transaction([storeName], "readonly").objectStore(storeName).getAll();
-                req.onsuccess = () => resolve(req.result); 
-                req.onerror = () => reject(new Error("Ошибка чтения списка из БД"));
+                req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
             });
         }
         function getHistoryFromDB(chatId) {
             return new Promise((resolve, reject) => {
-                if (!dbReady) return reject(new Error("База данных еще не готова"));
+                if (!db) return reject(new Error("База данных не готова"));
                 const req = db.transaction(["history"], "readonly").objectStore("history").index("chatId").getAll(chatId);
-                req.onsuccess = () => resolve(req.result); 
-                req.onerror = () => reject(new Error("Ошибка чтения истории"));
+                req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
             });
         }
         function clearAllDB() {
             return new Promise((resolve, reject) => {
-                if (!dbReady) return reject(new Error("База данных еще не готова"));
+                if (!db) return reject(new Error("База данных не готова"));
                 const tx = db.transaction(["vault", "chats", "history"], "readwrite");
-                tx.objectStore("vault").clear(); 
-                tx.objectStore("chats").clear(); 
-                tx.objectStore("history").clear();
-                tx.oncomplete = () => resolve(); 
-                tx.onerror = () => reject(new Error("Ошибка очистки БД"));
+                tx.objectStore("vault").clear(); tx.objectStore("chats").clear(); tx.objectStore("history").clear();
+                tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
             });
         }
 
-        // ==========================================
-        // 3. UI ПЕРЕКЛЮЧЕНИЕ
-        // ==========================================
+        async function hashPassword(password) {
+            const data = new TextEncoder().encode(password);
+            const hash = await crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // UI
         const fakeScreen = document.getElementById('fake-screen');
         const authScreen = document.getElementById('auth-screen');
         const appScreen = document.getElementById('app-screen');
@@ -287,15 +276,9 @@
 
         document.getElementById('secretBtn').addEventListener('click', () => {
             fakeScreen.style.opacity = '0';
-            setTimeout(() => { 
-                fakeScreen.style.display = 'none'; 
-                if(dbReady) checkSession(); 
-            }, 500);
+            setTimeout(() => { fakeScreen.style.display = 'none'; checkSession(); }, 500);
         });
 
-        // ==========================================
-        // 4. АВТОРИЗАЦИЯ И СЕТЬ
-        // ==========================================
         async function login() {
             const user = document.getElementById('username').value.trim();
             const pass = document.getElementById('password').value;
@@ -303,33 +286,21 @@
             
             if(!regex.test(user)) return alert("Ник от 3 до 8 символов, латиница/цифры, начинается с @!");
             if(pass.length < 4) return alert("Пароль от 4 символов!");
-            if(!dbReady) return alert("База данных телефона еще загружается. Подождите пару секунд.");
 
-            const btn = document.getElementById('loginBtn');
-            btn.innerText = "Подключение...";
-            btn.disabled = true;
+            document.getElementById('loginBtn').innerText = "Подключение...";
+            document.getElementById('loginBtn').disabled = true;
 
             try {
-                const passwordHash = encodeURIComponent(pass); 
-                let deviceId = localStorage.getItem('deviceId');
-                if (!deviceId) {
-                    deviceId = 'dev_' + Math.random().toString(36).substr(2, 9);
-                    localStorage.setItem('deviceId', deviceId);
-                }
-
-                // Ставим таймаут 15 секунд (чтобы не висло, если сервер спит)
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 15000); 
+                const passwordHash = await hashPassword(pass); // Вернул нормальный хэш
+                const deviceId = localStorage.getItem('deviceId') || 'dev_' + Math.random().toString(36).substr(2, 9);
+                localStorage.setItem('deviceId', deviceId);
 
                 let response = await fetch(SERVER_URL + '/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ nickname: user, passwordHash, deviceId }),
-                    signal: controller.signal
+                    body: JSON.stringify({ nickname: user, passwordHash, deviceId })
                 });
-                clearTimeout(timeoutId);
 
-                // Если 404 - регистрируем
                 if (response.status === 404) {
                     response = await fetch(SERVER_URL + '/register', {
                         method: 'POST',
@@ -337,12 +308,12 @@
                         body: JSON.stringify({ nickname: user, passwordHash, publicKey: 'dummy_pub_key', deviceId })
                     });
                     if (!response.ok) {
-                        const err = await response.json().catch(() => ({}));
-                        throw new Error(err.error || "Ошибка регистрации (сервер не ответил)");
+                        const err = await response.json();
+                        throw new Error(err.error || "Ошибка регистрации");
                     }
                 } else if (!response.ok) {
-                    const err = await response.json().catch(() => ({}));
-                    throw new Error(err.error || "Ошибка входа (сервер не ответил)");
+                    const err = await response.json();
+                    throw new Error(err.error || "Ошибка входа");
                 }
 
                 await saveToDB('vault', 'user_nick', user);
@@ -350,15 +321,10 @@
                 
                 enterApp(user);
             } catch (e) {
-                console.error(e);
-                // Проверяем, если это таймаут
-                if (e.name === 'AbortError') {
-                    alert("Ошибка: Сервер слишком долго не отвечает (спит). Попробуйте еще раз.");
-                } else {
-                    alert("Ошибка: " + (e.message || "Неизвестная ошибка сети"));
-                }
-                btn.innerText = "Войти в топку";
-                btn.disabled = false;
+                // Теперь если ошибка, мы увидим нормальный текст, а не undefined
+                alert("Ошибка: " + (e.message || e));
+                document.getElementById('loginBtn').innerText = "Войти в топку";
+                document.getElementById('loginBtn').disabled = false;
             }
         }
 
@@ -394,12 +360,33 @@
             if (socket) socket.disconnect();
             socket = io(SERVER_URL);
 
-            socket.on('connect', () => {
-                socket.emit('auth', { nickname: currentUser });
-            });
-
+            socket.on('connect', () => socket.emit('auth', { nickname: currentUser }));
+            
             socket.on('message', (data) => handleIncomingMessage(data));
 
+            socket.on('file_chunk', (data) => {
+                if (!incomingFile.meta) incomingFile.meta = { filename: data.filename, filetype: data.filetype };
+                const uint8 = new Uint8Array(data.chunk);
+                incomingFile.chunks.push(uint8.buffer);
+
+                if (data.isLast) {
+                    const blob = new Blob(incomingFile.chunks, { type: incomingFile.meta.filetype });
+                    const url = URL.createObjectURL(blob);
+                    
+                    const container = document.getElementById('chatMessages');
+                    const div = document.createElement('div');
+                    div.className = 'msg-bubble msg-in';
+                    div.innerHTML = `<a href="${url}" download="${incomingFile.meta.filename}" style="color: var(--fire1); text-decoration: underline; font-weight: bold; font-size: 15px;">📄 Скачать: ${incomingFile.meta.filename}</a>`;
+                    container.appendChild(div);
+                    container.scrollTop = container.scrollHeight;
+
+                    const msgData = { to: data.from, from: data.from, text: `📄 Файл: ${incomingFile.meta.filename}`, type: 'file', timestamp: Date.now(), msgId: Date.now().toString() };
+                    saveToDB('history', null, { ...msgData, chatId: data.from });
+                    incomingFile = { chunks: [], meta: null }; 
+                }
+            });
+
+            // Звонки
             socket.on('call-request', (data) => {
                 incomingCallData = data;
                 document.getElementById('incoming-name').innerText = data.from;
@@ -440,9 +427,6 @@
             });
         }
 
-        // ==========================================
-        // 5. ЛОГИКА ЧАТА
-        // ==========================================
         async function loadContacts() {
             try {
                 localContacts = await getAllFromDB('chats') || [];
@@ -511,7 +495,6 @@
 
             await saveToDB('history', null, { ...msgData, chatId: currentChatUser });
             renderMessageUI(msgData, true);
-            
             if (socket) socket.emit('message', msgData);
             input.value = '';
         }
@@ -528,7 +511,6 @@
         function renderMessageUI(msg, isMe) {
             const container = document.getElementById('chatMessages');
             const div = document.createElement('div');
-            
             if (msg.type === 'system') {
                 div.className = 'msg-bubble msg-system';
                 div.innerText = msg.text;
@@ -540,18 +522,53 @@
             container.scrollTop = container.scrollHeight;
         }
 
-        function handleFileSelect(event) {
+        // ПРАВИЛЬНАЯ ОТПРАВКА ФАЙЛОВ (Через сервер)
+        async function handleFileSelect(event) {
             const file = event.target.files[0];
             if (!file || !currentChatUser) return;
-            const msgData = { to: currentChatUser, from: currentUser, text: `📄 Файл: ${file.name}`, type: 'file', timestamp: Date.now() };
-            saveToDB('history', null, { ...msgData, chatId: currentChatUser });
+
+            if (file.size > 20 * 1024 * 1024) {
+                alert("Файл слишком большой! Максимум 20 МБ.");
+                event.target.value = '';
+                return;
+            }
+
+            const msgData = { to: currentChatUser, from: currentUser, text: `⏳ Отправка: ${file.name}...`, type: 'text', timestamp: Date.now() };
             renderMessageUI(msgData, true);
+
+            const reader = new FileReader();
+            let offset = 0;
+            const chunkSize = 64 * 1024; 
+
+            const readSlice = (o) => {
+                const slice = file.slice(offset, o + chunkSize);
+                reader.readAsArrayBuffer(slice);
+            };
+
+            reader.onload = (e) => {
+                const buffer = e.target.result;
+                const uint8 = new Uint8Array(buffer);
+                offset += uint8.length;
+                const isLast = offset >= file.size;
+                
+                socket.emit('file_chunk', {
+                    to: currentChatUser, chunk: Array.from(uint8),
+                    filename: file.name, filetype: file.type, isLast: isLast
+                });
+
+                if (!isLast) {
+                    readSlice(offset);
+                } else {
+                    const doneData = { to: currentChatUser, from: currentUser, text: `✅ Отправлен: ${file.name}`, type: 'text', timestamp: Date.now() };
+                    saveToDB('history', null, { ...doneData, chatId: currentChatUser });
+                    renderMessageUI(doneData, true);
+                }
+            };
+            readSlice(0);
             event.target.value = '';
         }
 
-        // ==========================================
-        // 6. ЗВОНКИ
-        // ==========================================
+        // ЗВОНКИ
         async function setupWebRTC() {
             try {
                 localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
@@ -587,7 +604,6 @@
                 await setupWebRTC();
                 const offer = await peerConnection.createOffer();
                 await peerConnection.setLocalDescription(offer);
-                
                 socket.emit('call-request', { to: currentChatUser, from: currentUser, offer: offer });
                 
                 setTimeout(() => {
@@ -595,16 +611,13 @@
                         socket.emit('call-ended', { to: currentChatUser });
                         saveToDB('history', null, { 
                             to: currentChatUser, from: currentUser, chatId: currentChatUser, 
-                            text: `📞 Нет ответа`, type: 'system', timestamp: Date.now() 
+                            text: `📞 Нет ответа`, type: 'system', timestamp: Date.now(), msgId: Date.now().toString()
                         });
                         alert("Абонент не отвечает.");
                         cleanupCall();
                     }
                 }, 30000);
-            } catch (e) {
-                console.error(e);
-                cleanupCall();
-            }
+            } catch (e) { console.error(e); cleanupCall(); }
         }
 
         async function acceptCall() {
@@ -627,15 +640,11 @@
                 
                 const answer = await peerConnection.createAnswer();
                 await peerConnection.setLocalDescription(answer);
-                
                 socket.emit('call-accepted', { to: incomingCallData.from, from: currentUser, answer: answer });
                 
                 startCallTimer();
                 incomingCallData = null;
-            } catch (e) {
-                console.error(e);
-                cleanupCall();
-            }
+            } catch (e) { console.error(e); cleanupCall(); }
         }
 
         function declineCall() {
@@ -643,7 +652,7 @@
                 socket.emit('call-declined', { to: incomingCallData.from });
                 saveToDB('history', null, { 
                     to: currentUser, from: incomingCallData.from, chatId: incomingCallData.from, 
-                    text: `📞 Пропущенный звонок`, type: 'system', timestamp: Date.now() 
+                    text: `📞 Пропущенный звонок`, type: 'system', timestamp: Date.now(), msgId: Date.now().toString()
                 });
             }
             document.getElementById('incoming-call-screen').classList.remove('active');
@@ -663,10 +672,7 @@
             if (localStream) { localStream.getTracks().forEach(track => track.stop()); localStream = null; }
             if (callTimerInterval) clearInterval(callTimerInterval);
             
-            callSeconds = 0;
-            isMuted = false;
-            currentCallTarget = null;
-            iceCandidatesQueue = [];
+            callSeconds = 0; isMuted = false; currentCallTarget = null; iceCandidatesQueue = [];
             document.getElementById('remoteAudio').srcObject = null;
             document.getElementById('mute-btn').classList.remove('muted');
         }
@@ -694,22 +700,15 @@
             }
         }
 
-        // ==========================================
-        // 7. НАСТРОЙКИ
-        // ==========================================
         function openSettings() { settingsView.classList.add('active'); }
         function closeSettings() { settingsView.classList.remove('active'); }
 
         async function logout() {
             if(socket) socket.disconnect();
             await saveToDB('vault', 'session_token', null);
-            appScreen.classList.remove('active');
-            settingsView.classList.remove('active');
-            chatView.classList.remove('active');
-            document.getElementById('username').value = '';
-            document.getElementById('password').value = '';
-            document.getElementById('loginBtn').innerText = "Войти в топку";
-            document.getElementById('loginBtn').disabled = false;
+            appScreen.classList.remove('active'); settingsView.classList.remove('active'); chatView.classList.remove('active');
+            document.getElementById('username').value = ''; document.getElementById('password').value = '';
+            document.getElementById('loginBtn').innerText = "Войти в топку"; document.getElementById('loginBtn').disabled = false;
             authScreen.classList.add('active');
         }
 
@@ -717,17 +716,9 @@
             if (confirm("🔥 ТОЧНО ХОЧЕШЬ ВСЕ СЖЕЧЬ?\n\nВся переписка, ключи и аккаунт будут удалены НАВСЕГДА.")) {
                 await clearAllDB();
                 if(socket) socket.disconnect();
-                
-                appScreen.classList.remove('active');
-                settingsView.classList.remove('active');
-                chatView.classList.remove('active');
-                authScreen.classList.remove('active');
-                
-                document.getElementById('username').value = '';
-                document.getElementById('password').value = '';
-                
-                fakeScreen.style.display = 'flex';
-                setTimeout(() => { fakeScreen.style.opacity = '1'; }, 50);
+                appScreen.classList.remove('active'); settingsView.classList.remove('active'); chatView.classList.remove('active'); authScreen.classList.remove('active');
+                document.getElementById('username').value = ''; document.getElementById('password').value = '';
+                fakeScreen.style.display = 'flex'; setTimeout(() => { fakeScreen.style.opacity = '1'; }, 50);
             }
         }
     </script>

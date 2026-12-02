@@ -54,16 +54,32 @@
 
         #secretBtn { position: absolute; bottom: 0; right: 0; width: 30px; height: 30px; opacity: 0.01; z-index: 101; cursor: pointer; }
 
-        /* АВТОРИЗАЦИЯ */
-        #auth-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; padding-top: var(--safe-top); opacity: 0; transition: opacity 0.3s; z-index: 90; }
+        /* АВТОРИЗАЦИЯ / РЕГИСТРАЦИЯ */
+        #auth-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; padding-top: var(--safe-top); opacity: 0; transition: opacity 0.3s; z-index: 90; overflow-y: auto; }
         #auth-screen.active { display: flex; opacity: 1; }
-        .auth-logo { font-size: 40px; margin-bottom: 10px; }
-        .auth-title { font-size: 24px; color: #fff; margin-bottom: 30px; font-weight: bold; }
-        .input-group { width: 100%; max-width: 300px; margin-bottom: 15px; }
-        .input-group input { width: 100%; padding: 15px; background-color: var(--app-header); border: 1px solid #2b5278; border-radius: 10px; color: #fff; font-size: 16px; outline: none; }
+        
+        .auth-box { width: 100%; max-width: 320px; background: var(--app-header); padding: 25px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .auth-logo { font-size: 40px; margin-bottom: 10px; text-align: center; }
+        .auth-title { font-size: 22px; color: #fff; margin-bottom: 20px; font-weight: bold; text-align: center; }
+        
+        .input-group { width: 100%; margin-bottom: 12px; }
+        .input-group input { 
+            width: 100%; padding: 12px 15px; background-color: var(--app-msg-in); border: 1px solid #2b5278; 
+            border-radius: 8px; color: #fff; font-size: 15px; outline: none; transition: border 0.2s;
+        }
         .input-group input:focus { border-color: var(--fire1); }
-        .btn-login { width: 100%; max-width: 300px; padding: 15px; background-color: var(--app-msg-out); color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; margin-top: 10px; cursor: pointer; }
-        .btn-login:disabled { opacity: 0.5; }
+        .input-hint { font-size: 11px; color: #708499; margin-top: 4px; margin-left: 5px; }
+        
+        .btn-main { width: 100%; padding: 14px; background-color: var(--app-msg-out); color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; margin-top: 10px; cursor: pointer; transition: 0.2s; }
+        .btn-main:active { background-color: #1e3e5c; }
+        .btn-main:disabled { opacity: 0.5; }
+        
+        .auth-toggle { text-align: center; margin-top: 15px; font-size: 14px; color: #708499; cursor: pointer; }
+        .auth-toggle span { color: var(--fire1); font-weight: bold; }
+        
+        .panic-group { margin-top: 15px; padding-top: 15px; border-top: 1px dashed #333; display: none; }
+        .panic-group.active { display: block; }
+        .panic-group label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ff4444; cursor: pointer; margin-bottom: 10px; }
 
         /* КОНТАКТЫ */
         #app-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 10; }
@@ -76,11 +92,7 @@
         .contact-item { display: flex; align-items: center; padding: 12px 15px; border-radius: 10px; margin-bottom: 5px; cursor: pointer; transition: background 0.2s; }
         .contact-item:active { background-color: var(--app-header); }
         
-        .contact-avatar { 
-            width: 50px; height: 50px; background: #2b5278; border-radius: 50%; 
-            display: flex; justify-content: center; align-items: center; color: #fff; 
-            font-weight: bold; margin-right: 15px; position: relative; flex-shrink: 0; font-size: 20px;
-        }
+        .contact-avatar { width: 50px; height: 50px; background: #2b5278; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-weight: bold; margin-right: 15px; position: relative; flex-shrink: 0; font-size: 20px; }
         .online-dot { position: absolute; bottom: 0; right: 0; width: 14px; height: 14px; background-color: #31a24c; border: 2px solid var(--app-bg); border-radius: 50%; display: none; }
         .online-dot.active { display: block; }
         
@@ -90,39 +102,26 @@
         .contact-time { color: #708499; font-size: 12px; }
         .contact-msg-row { display: flex; justify-content: space-between; align-items: center; }
         .contact-msg { color: #708499; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
-        
         .unread-badge { background-color: #E53935; color: #fff; border-radius: 50%; min-width: 20px; height: 20px; display: flex; justify-content: center; align-items: center; font-size: 12px; font-weight: bold; margin-left: 10px; padding: 0 5px; }
         
         /* ЧАТ */
         #chat-view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 20; transform: translateX(100%); transition: transform 0.3s; }
         #chat-view.active { display: flex; transform: translateX(0); }
-        
         .chat-header-info { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; }
         .chat-typing { font-size: 12px; color: var(--fire1); height: 15px; display: none; }
-        
         .chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 8px; position: relative; }
         
-        /* Кнопка вниз */
-        #scroll-bottom-btn {
-            position: absolute; bottom: 20px; right: 20px; width: 45px; height: 45px;
-            background-color: var(--app-header); color: var(--fire1); border-radius: 50%;
-            display: none; justify-content: center; align-items: center; font-size: 20px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.5); cursor: pointer; z-index: 15;
-        }
+        #scroll-bottom-btn { position: absolute; bottom: 20px; right: 20px; width: 45px; height: 45px; background-color: var(--app-header); color: var(--fire1); border-radius: 50%; display: none; justify-content: center; align-items: center; font-size: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.5); cursor: pointer; z-index: 15; }
         #scroll-bottom-btn.active { display: flex; }
 
         .msg-date { background-color: rgba(23, 33, 43, 0.8); color: #708499; padding: 3px 12px; border-radius: 10px; font-size: 12px; align-self: center; margin: 10px 0; font-weight: 500; }
-        
         .msg-bubble { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 15px; line-height: 1.4; word-wrap: break-word; position: relative; display: flex; flex-direction: column; transition: transform 0.2s; touch-action: pan-y; }
         .msg-in { background-color: var(--app-msg-in); color: #fff; align-self: flex-start; border-bottom-left-radius: 4px; }
         .msg-out { background-color: var(--app-msg-out); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
         .msg-system { background-color: transparent; color: #708499; align-self: center; font-size: 13px; text-align: center; padding: 5px 15px; margin: 5px 0; }
-        
         .msg-quote { font-size: 13px; color: #64b5f6; border-left: 3px solid #64b5f6; padding-left: 8px; margin-bottom: 5px; background: rgba(100,181,246,0.1); border-radius: 2px; }
         .msg-text { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
         .msg-time { font-size: 11px; color: #708499; white-space: nowrap; display: flex; align-items: center; }
-        
-        /* Идеальные галочки */
         .msg-tick { font-size: 14px; margin-left: 4px; color: #708499; letter-spacing: -2px; font-family: Arial, sans-serif; }
         .msg-tick.read { color: #64b5f6; }
 
@@ -144,7 +143,21 @@
         .settings-profile { display: flex; flex-direction: column; align-items: center; margin-top: 20px; margin-bottom: 30px; }
         .settings-avatar { width: 80px; height: 80px; background: #2b5278; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-size: 32px; font-weight: bold; margin-bottom: 15px; }
         .settings-nick { color: #fff; font-size: 22px; font-weight: bold; }
-        .settings-btn { width: 100%; padding: 15px; background-color: var(--app-header); border: none; border-radius: 10px; color: #fff; font-size: 16px; text-align: left; margin-bottom: 10px; cursor: pointer; font-weight: 500; }
+        
+        .settings-group { background: var(--app-header); border-radius: 10px; margin-bottom: 15px; overflow: hidden; }
+        .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px solid #101921; }
+        .settings-row:last-child { border-bottom: none; }
+        .settings-label { color: #fff; font-size: 15px; font-weight: 500; }
+        .settings-desc { font-size: 12px; color: #708499; margin-top: 2px; }
+        
+        /* Переключатель (Toggle) */
+        .switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #31a24c; }
+        input:checked + .slider:before { transform: translateX(22px); }
+
         .btn-burn { width: 100%; padding: 15px; background-color: #3b1c1c; border: none; border-radius: 10px; color: #ff4444; font-size: 16px; text-align: center; margin-top: 30px; cursor: pointer; font-weight: bold; }
 
         /* ЗВОНКИ */
@@ -157,17 +170,10 @@
         
         /* ВИДЕО */
         #remoteVideo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: none; }
-        /* ЗЕРКАЛЬНОЕ ОТОБРАЖЕНИЕ */
-        #localVideo { 
-            position: absolute; top: calc(20px + var(--safe-top)); right: 20px; width: 100px; height: 150px; 
-            object-fit: cover; background: #000; border-radius: 10px; z-index: 2; border: 2px solid #333; 
-            display: none; box-shadow: 0 4px 10px rgba(0,0,0,0.5); 
-            transform: scaleX(-1); /* ЗЕРКАЛО */
-        }
+        #localVideo { position: absolute; top: calc(20px + var(--safe-top)); right: 20px; width: 100px; height: 150px; object-fit: cover; background: #000; border-radius: 10px; z-index: 2; border: 2px solid #333; display: none; box-shadow: 0 4px 10px rgba(0,0,0,0.5); transform: scaleX(-1); }
         
         .call-ui { z-index: 10; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; justify-content: flex-end; padding-bottom: 50px; background: linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, transparent 20%, transparent 80%, rgba(0,0,0,0.8) 100%); }
         .call-info-top { position: absolute; top: calc(40px + var(--safe-top)); display: flex; flex-direction: column; align-items: center; width: 100%; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
-        
         .call-actions { display: flex; gap: 20px; z-index: 10; }
         .call-btn { width: 65px; height: 65px; border-radius: 50%; border: none; font-size: 26px; display: flex; justify-content: center; align-items: center; cursor: pointer; color: white; }
         .btn-call-accept { background-color: #31a24c; }
@@ -202,13 +208,53 @@
         <div id="secretBtn"></div>
     </div>
 
-    <!-- 2. АВТОРИЗАЦИЯ -->
+    <!-- 2. АВТОРИЗАЦИЯ / РЕГИСТРАЦИЯ -->
     <div id="auth-screen">
-        <div class="auth-logo">🔥</div>
-        <div class="auth-title">Вход в Печкин</div>
-        <div class="input-group"><input type="text" id="username" placeholder="Ник (например, @vovan)" maxlength="9"></div>
-        <div class="input-group"><input type="password" id="password" placeholder="Пароль"></div>
-        <button class="btn-login" onclick="login()" id="loginBtn">Войти в топку</button>
+        <div class="auth-box">
+            <div class="auth-logo">🔥</div>
+            
+            <!-- ВХОД -->
+            <div id="login-form">
+                <div class="auth-title">Вход в Печкин</div>
+                <div class="input-group">
+                    <input type="text" id="login-nick" placeholder="Ник (например, vovan)" maxlength="15">
+                </div>
+                <div class="input-group">
+                    <input type="password" id="login-pass" placeholder="Пароль">
+                </div>
+                <button class="btn-main" onclick="doLogin()" id="loginBtn">Войти</button>
+                <div class="auth-toggle" onclick="toggleAuth('register')">Нет аккаунта? <span>Регистрация</span></div>
+            </div>
+
+            <!-- РЕГИСТРАЦИЯ -->
+            <div id="register-form" style="display:none;">
+                <div class="auth-title">Создать аккаунт</div>
+                <div class="input-group">
+                    <input type="text" id="reg-nick" placeholder="Придумайте ник" maxlength="15">
+                    <div class="input-hint">Только маленькие латинские буквы, цифры и _</div>
+                </div>
+                <div class="input-group">
+                    <input type="text" id="reg-pass" placeholder="Придумайте пароль"> 
+                    <!-- type="text" чтобы не блюрилось (видно что вводим) -->
+                </div>
+                <div class="input-group">
+                    <input type="text" id="reg-pass-confirm" placeholder="Повторите пароль">
+                </div>
+                
+                <div class="panic-group" id="panic-group">
+                    <label>
+                        <input type="checkbox" id="panic-checkbox" onchange="togglePanicField()"> 
+                        Добавить Panic-пароль (Сжигает всё)
+                    </label>
+                    <div class="input-group" id="panic-input-box" style="display:none;">
+                        <input type="text" id="reg-panic" placeholder="Секретный код на удаление">
+                    </div>
+                </div>
+
+                <button class="btn-main" onclick="doRegister()" id="regBtn">Зарегистрироваться</button>
+                <div class="auth-toggle" onclick="toggleAuth('login')">Уже есть аккаунт? <span>Войти</span></div>
+            </div>
+        </div>
     </div>
 
     <!-- 3. КОНТАКТЫ -->
@@ -228,11 +274,12 @@
         <div class="app-header">
             <button class="header-btn" onclick="closeChat()">←</button>
             <div class="chat-header-info">
-                <div class="header-title" style="font-size: 16px;" id="chat-header-name">@user</div>
+                <div class="header-title" style="font-size: 16px;" id="chat-header-name">user</div>
                 <div class="chat-typing" id="chat-typing">печатает...</div>
             </div>
             <div style="display: flex;">
                 <button class="header-btn" onclick="startCall()" style="font-size: 20px; margin-right: 10px;">📞</button>
+                <button class="header-btn" onclick="blockCurrentUser()" style="color:#E53935; font-size: 18px; margin-right: 10px;" title="Заблокировать">🚫</button>
                 <button class="header-btn" onclick="deleteChat()">🗑️</button>
             </div>
         </div>
@@ -243,7 +290,7 @@
         
         <div class="reply-preview" id="reply-preview">
             <div class="reply-content">
-                <div class="reply-name" id="reply-name">@user</div>
+                <div class="reply-name" id="reply-name">user</div>
                 <div class="reply-text" id="reply-text">Текст...</div>
             </div>
             <button class="btn-close-reply" onclick="cancelReply()">✖</button>
@@ -264,17 +311,40 @@
         </div>
         <div class="settings-profile">
             <div class="settings-avatar" id="settings-avatar">?</div>
-            <div class="settings-nick" id="settings-nick">@user</div>
+            <div class="settings-nick" id="settings-nick">user</div>
         </div>
-        <button class="settings-btn" id="mute-toggle-btn" onclick="toggleGlobalMute()">🔔 Звук включен</button>
+        
+        <div class="settings-group">
+            <div class="settings-row">
+                <div>
+                    <div class="settings-label">🔕 Не беспокоить</div>
+                    <div class="settings-desc">Запретить входящие звонки</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="reject-calls-toggle" onchange="toggleRejectCalls()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="settings-row">
+                <div>
+                    <div class="settings-label">🔔 Звуки</div>
+                    <div class="settings-desc">Звук уведомлений</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="sound-toggle" onchange="toggleSound()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
         <button class="settings-btn" onclick="logout()">🚪 Выйти (сохранить ключи)</button>
         <button class="btn-burn" onclick="burnEverything()">🔥 ВСЁ В ТОПКУ (Сжечь всё)</button>
     </div>
 
-    <!-- 6. ЗВОНКИ И ВИДЕО -->
+    <!-- 6. ЗВОНКИ -->
     <div class="call-overlay" id="incoming-call-screen">
         <div class="call-avatar" id="incoming-avatar">?</div>
-        <div class="call-name" id="incoming-name">@user</div>
+        <div class="call-name" id="incoming-name">user</div>
         <div class="call-status">Входящий звонок...</div>
         <div class="call-actions">
             <button class="call-btn btn-call-decline" onclick="declineCall()">✖</button>
@@ -288,7 +358,7 @@
         
         <div class="call-ui">
             <div class="call-info-top">
-                <div class="call-name" id="active-name">@user</div>
+                <div class="call-name" id="active-name">user</div>
                 <div class="call-timer" id="call-timer">Вызов...</div>
             </div>
             <div class="call-actions" style="margin-bottom: 30px;">
@@ -306,6 +376,7 @@
         const SERVER_URL = window.location.origin;
         let socket;
         let currentUser = null;
+        let currentUserSettings = { rejectCalls: false, blockedUsers: [] };
         let currentChatUser = null;
         let localContacts = [];
         let onlineUsers = []; 
@@ -359,12 +430,11 @@
             };
             playBeep(); ringtoneInterval = setInterval(playBeep, 1500);
         }
-
         function stopRingtone() { if (ringtoneInterval) { clearInterval(ringtoneInterval); ringtoneInterval = null; } }
 
         // БАЗА ДАННЫХ
         let db;
-        const request = indexedDB.open("PechkinDB", 5); 
+        const request = indexedDB.open("PechkinDB", 6); // Версия увеличена, т.к. новая логика
         
         request.onupgradeneeded = function(event) {
             db = event.target.result;
@@ -437,17 +507,6 @@
             return `hsl(${hash % 360}, 50%, 40%)`;
         }
 
-        function formatDate(timestamp) {
-            const d = new Date(timestamp);
-            const today = new Date();
-            const yesterday = new Date(today);
-            yesterday.setDate(yesterday.getDate() - 1);
-            
-            if (d.toDateString() === today.toDateString()) return "Сегодня";
-            if (d.toDateString() === yesterday.toDateString()) return "Вчера";
-            return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-        }
-
         // UI
         const fakeScreen = document.getElementById('fake-screen');
         const authScreen = document.getElementById('auth-screen');
@@ -460,15 +519,28 @@
             setTimeout(() => { fakeScreen.style.display = 'none'; checkSession(); }, 800);
         });
 
-        async function login() {
-            initAudio();
-            const user = document.getElementById('username').value.trim();
-            const pass = document.getElementById('password').value;
-            const regex = /^@[a-zA-Z0-9]{3,8}$/;
-            
-            if(!regex.test(user)) return alert("Ник от 3 до 8 символов, латиница/цифры, начинается с @!");
-            if(pass.length < 4) return alert("Пароль от 4 символов!");
+        function toggleAuth(mode) {
+            if (mode === 'register') {
+                document.getElementById('login-form').style.display = 'none';
+                document.getElementById('register-form').style.display = 'block';
+            } else {
+                document.getElementById('register-form').style.display = 'none';
+                document.getElementById('login-form').style.display = 'block';
+            }
+        }
 
+        function togglePanicField() {
+            const isChecked = document.getElementById('panic-checkbox').checked;
+            document.getElementById('panic-input-box').style.display = isChecked ? 'block' : 'none';
+            if (!isChecked) document.getElementById('reg-panic').value = '';
+        }
+
+        async function doLogin() {
+            initAudio();
+            const user = document.getElementById('login-nick').value.trim().toLowerCase();
+            const pass = document.getElementById('login-pass').value;
+
+            if(!user || !pass) return alert("Заполните все поля!");
             document.getElementById('loginBtn').innerText = "Подключение..."; document.getElementById('loginBtn').disabled = true;
 
             try {
@@ -481,19 +553,72 @@
                     body: JSON.stringify({ nickname: user, passwordHash, deviceId })
                 });
 
-                if (response.status === 404) {
-                    response = await fetch(SERVER_URL + '/register', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ nickname: user, passwordHash, publicKey: 'dummy_pub_key', deviceId })
-                    });
-                    if (!response.ok) { const err = await response.json(); throw new Error(err.error || "Ошибка регистрации"); }
-                } else if (!response.ok) { const err = await response.json(); throw new Error(err.error || "Ошибка входа"); }
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || "Ошибка входа");
 
-                await saveToDB('vault', 'user_nick', user); await saveToDB('vault', 'session_token', 'active_' + Date.now());
+                // ЕСЛИ СРАБОТАЛ PANIC ПАРОЛЬ
+                if (data.panic) {
+                    await clearAllDB();
+                    document.body.innerHTML = `
+                        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; background:#0e1621; color:white; text-align:center; font-family:sans-serif; padding:20px;">
+                            <div style="font-size:80px; margin-bottom:20px;">🍾</div>
+                            <h1 style="color:#ff8c00; margin-bottom:10px;">Поздравляем!</h1>
+                            <p style="font-size:18px;">Вы успешно всё удалили. 😂</p>
+                            <p style="color:#708499; margin-top:10px;">Аккаунт и вся переписка стерты без следов.</p>
+                        </div>
+                    `;
+                    return; // Останавливаем скрипт
+                }
+
+                currentUserSettings = data.user || { rejectCalls: false, blockedUsers: [] };
+                await saveToDB('vault', 'user_nick', user); 
+                await saveToDB('vault', 'session_token', 'active_' + Date.now());
+                await saveToDB('vault', 'settings', currentUserSettings);
+                
                 enterApp(user);
             } catch (e) {
-                alert("Ошибка: " + (e.message || e));
-                document.getElementById('loginBtn').innerText = "Войти в топку"; document.getElementById('loginBtn').disabled = false;
+                alert(e.message);
+                document.getElementById('loginBtn').innerText = "Войти"; document.getElementById('loginBtn').disabled = false;
+            }
+        }
+
+        async function doRegister() {
+            initAudio();
+            const user = document.getElementById('reg-nick').value.trim().toLowerCase();
+            const pass = document.getElementById('reg-pass').value;
+            const confirmPass = document.getElementById('reg-pass-confirm').value;
+            const usePanic = document.getElementById('panic-checkbox').checked;
+            const panicPass = usePanic ? document.getElementById('reg-panic').value : null;
+
+            const nickRegex = /^[a-z0-9_]{3,15}$/;
+            if (!nickRegex.test(user)) return alert("Ник: только строчные латинские буквы, цифры и _, от 3 до 15 символов.");
+            if (pass.length < 4) return alert("Пароль от 4 символов!");
+            if (pass !== confirmPass) return alert("Пароли не совпадают!");
+            if (usePanic && (!panicPass || panicPass.length < 4)) return alert("Panic-пароль должен быть от 4 символов!");
+
+            document.getElementById('regBtn').innerText = "Создание..."; document.getElementById('regBtn').disabled = true;
+
+            try {
+                const passwordHash = await hashPassword(pass);
+                const panicPasswordHash = usePanic ? await hashPassword(panicPass) : null;
+                const deviceId = localStorage.getItem('deviceId') || 'dev_' + Math.random().toString(36).substr(2, 9);
+                localStorage.setItem('deviceId', deviceId);
+
+                let response = await fetch(SERVER_URL + '/register', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nickname: user, passwordHash, panicPasswordHash, publicKey: 'dummy', deviceId })
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || "Ошибка регистрации");
+
+                alert("Аккаунт создан! Теперь войдите.");
+                document.getElementById('login-nick').value = user;
+                toggleAuth('login');
+            } catch (e) {
+                alert(e.message);
+            } finally {
+                document.getElementById('regBtn').innerText = "Зарегистрироваться"; document.getElementById('regBtn').disabled = false;
             }
         }
 
@@ -501,6 +626,8 @@
             try {
                 const token = await getFromDB('vault', 'session_token');
                 const nick = await getFromDB('vault', 'user_nick');
+                currentUserSettings = await getFromDB('vault', 'settings') || { rejectCalls: false, blockedUsers: [] };
+                
                 if (token && nick) enterApp(nick);
                 else authScreen.classList.add('active');
             } catch (e) { authScreen.classList.add('active'); }
@@ -510,21 +637,13 @@
             currentUser = nick;
             authScreen.classList.remove('active'); appScreen.classList.add('active');
             document.getElementById('settings-nick').innerText = nick;
-            document.getElementById('settings-avatar').innerText = nick.charAt(1).toUpperCase();
+            document.getElementById('settings-avatar').innerText = nick.charAt(0).toUpperCase();
             document.getElementById('settings-avatar').style.background = getAvatarColor(nick);
+            
+            document.getElementById('reject-calls-toggle').checked = currentUserSettings.rejectCalls;
+            document.getElementById('sound-toggle').checked = localStorage.getItem('muted') !== 'true';
 
-            updateMuteBtn(); await loadContacts(); initSocket();
-        }
-
-        function updateMuteBtn() {
-            const isMuted = localStorage.getItem('muted') === 'true';
-            const btn = document.getElementById('mute-toggle-btn');
-            if (btn) btn.innerText = isMuted ? '🔇 Звук выключен' : '🔔 Звук включен';
-        }
-
-        function toggleGlobalMute() {
-            const isMuted = localStorage.getItem('muted') === 'true';
-            localStorage.setItem('muted', !isMuted); updateMuteBtn();
+            await loadContacts(); initSocket();
         }
 
         function initSocket() {
@@ -551,10 +670,7 @@
             
             socket.on('messages_read', (data) => {
                 if (currentChatUser === data.by) {
-                    document.querySelectorAll('.msg-out .msg-tick').forEach(t => { 
-                        t.innerText = '✓✓'; 
-                        t.classList.add('read'); 
-                    });
+                    document.querySelectorAll('.msg-out .msg-tick').forEach(t => { t.innerText = '✓✓'; t.classList.add('read'); });
                 }
             });
 
@@ -584,7 +700,7 @@
             socket.on('call-request', (data) => {
                 incomingCallData = data;
                 document.getElementById('incoming-name').innerText = data.from;
-                document.getElementById('incoming-avatar').innerText = data.from.charAt(1).toUpperCase();
+                document.getElementById('incoming-avatar').innerText = data.from.charAt(0).toUpperCase();
                 document.getElementById('incoming-avatar').style.background = getAvatarColor(data.from);
                 document.getElementById('incoming-call-screen').classList.add('active');
                 if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
@@ -605,13 +721,18 @@
                         await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)).catch(e => console.log(e));
                     }
                 }
-                // Принудительно запускаем видео/аудио после клика (для iOS)
                 document.getElementById('remoteAudio').play().catch(e=>console.log(e));
                 document.getElementById('remoteVideo').play().catch(e=>console.log(e));
                 startCallTimer();
             });
 
-            socket.on('call-declined', () => { stopRingtone(); alert("Абонент отклонил звонок."); cleanupCall(); });
+            socket.on('call-declined', (data) => { 
+                stopRingtone(); 
+                if (data.reason === 'busy') alert("У абонента включен режим 'Не беспокоить'.");
+                else if (data.reason === 'blocked') alert("Вы заблокированы этим пользователем.");
+                else alert("Абонент отклонил звонок."); 
+                cleanupCall(); 
+            });
             socket.on('call-ended', () => { stopRingtone(); cleanupCall(); });
             socket.on('call-error', (data) => { stopRingtone(); alert(data.message); cleanupCall(); });
 
@@ -653,7 +774,7 @@
                 div.className = 'contact-item'; div.onclick = () => openChat(c.id);
                 div.innerHTML = `
                     <div class="contact-avatar" style="background: ${getAvatarColor(c.id)}">
-                        ${c.id.charAt(1).toUpperCase()}
+                        ${c.id.charAt(0).toUpperCase()}
                         <div class="online-dot ${isOnline ? 'active' : ''}"></div>
                     </div>
                     <div class="contact-info">
@@ -672,10 +793,11 @@
         }
 
         async function addContactPrompt() {
-            const nick = prompt("Введите ник друга (например, @vovan):");
-            if (nick && nick.startsWith('@') && nick.length <= 9) {
-                if (nick === currentUser) return alert("Это ваш ник!");
-                await saveToDB('chats', nick, { id: nick, addedAt: Date.now() });
+            const nick = prompt("Введите ник друга (например, vovan):");
+            if (nick && nick.length >= 3 && nick.length <= 15) {
+                const cleanNick = nick.trim().toLowerCase();
+                if (cleanNick === currentUser) return alert("Это ваш ник!");
+                await saveToDB('chats', cleanNick, { id: cleanNick, addedAt: Date.now() });
                 await loadContacts();
             } else { alert("Неверный формат ника!"); }
         }
@@ -848,7 +970,47 @@
             readSlice(0); event.target.value = '';
         }
 
-        // ЗВОНКИ И ВИДЕО
+        // БЛОКИРОВКИ И ЗВОНКИ
+        async function blockCurrentUser() {
+            if (!currentChatUser) return;
+            const isBlocked = currentUserSettings.blockedUsers.includes(currentChatUser);
+            const action = isBlocked ? "разблокировать" : "заблокировать";
+            if (!confirm(`Вы уверены, что хотите ${action} пользователя ${currentChatUser}?`)) return;
+
+            try {
+                const res = await fetch(SERVER_URL + '/settings', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nickname: currentUser, action: 'blockUser', target: currentChatUser, value: !isBlocked })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    currentUserSettings = data.user;
+                    await saveToDB('vault', 'settings', currentUserSettings);
+                    alert(isBlocked ? "Пользователь разблокирован" : "Пользователь заблокирован (он больше не сможет вам писать)");
+                }
+            } catch(e) { alert("Ошибка сети"); }
+        }
+
+        async function toggleRejectCalls() {
+            const val = document.getElementById('reject-calls-toggle').checked;
+            try {
+                const res = await fetch(SERVER_URL + '/settings', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nickname: currentUser, action: 'toggleCalls', value: val })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    currentUserSettings = data.user;
+                    await saveToDB('vault', 'settings', currentUserSettings);
+                }
+            } catch(e) { console.log(e); }
+        }
+
+        function toggleSound() {
+            const isOn = document.getElementById('sound-toggle').checked;
+            localStorage.setItem('muted', isOn ? 'false' : 'true');
+        }
+
         async function setupWebRTC(isVideo = false) {
             try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo }); } 
             catch (err) { alert("Нет доступа к микрофону/камере!"); throw err; }
@@ -864,7 +1026,6 @@
                 if (stream.getVideoTracks().length > 0) {
                     document.getElementById('remoteVideo').style.display = 'block';
                 }
-                // Принудительный запуск для iOS
                 document.getElementById('remoteAudio').play().catch(e => console.log(e));
                 document.getElementById('remoteVideo').play().catch(e => console.log(e));
             };
@@ -954,7 +1115,7 @@
             document.getElementById('localVideo').style.display = 'none';
             document.getElementById('mute-btn').classList.remove('muted');
             document.getElementById('cam-btn').classList.remove('muted');
-            document.getElementById('speaker-btn').style.backgroundColor = '#31a24c'; // Зеленая
+            document.getElementById('speaker-btn').style.backgroundColor = '#31a24c';
         }
 
         function startCallTimer() {
@@ -988,17 +1149,6 @@
         function toggleSpeaker() {
             isSpeakerOn = !isSpeakerOn;
             document.getElementById('speaker-btn').style.backgroundColor = isSpeakerOn ? '#31a24c' : '#2b5278';
-            // Попытка переключить аудиовыход (работает не на всех устройствах)
-            const remoteAudio = document.getElementById('remoteAudio');
-            if (remoteAudio.setSinkId) {
-                // Логика для Android/PC
-                navigator.mediaDevices.enumerateDevices().then(devices => {
-                    const audioOutputs = devices.filter(d => d.kind === 'audiooutput');
-                    if (audioOutputs.length > 1) {
-                        remoteAudio.setSinkId(isSpeakerOn ? audioOutputs[0].deviceId : audioOutputs[1].deviceId).catch(e => console.log(e));
-                    }
-                });
-            }
         }
 
         async function deleteChat() {
@@ -1014,17 +1164,17 @@
             if(socket) socket.disconnect();
             await saveToDB('vault', 'session_token', null);
             appScreen.classList.remove('active'); settingsView.classList.remove('active'); chatView.classList.remove('active');
-            document.getElementById('username').value = ''; document.getElementById('password').value = '';
-            document.getElementById('loginBtn').innerText = "Войти в топку"; document.getElementById('loginBtn').disabled = false;
+            document.getElementById('login-nick').value = ''; document.getElementById('login-pass').value = '';
+            document.getElementById('loginBtn').innerText = "Войти"; document.getElementById('loginBtn').disabled = false;
             authScreen.classList.add('active');
         }
 
         async function burnEverything() {
-            if (confirm("🔥 ТОЧНО ХОЧЕШЬ ВСЕ СЖЕЧЬ?\n\nВся переписка, ключи и аккаунт будут удалены НАВСЕГДА.")) {
+            if (confirm("🔥 ТОЧНО ХОЧЕШЬ ВСЕ СЖЕЧЬ?\n\nВся переписка и ключи будут удалены НАВСЕГДА.")) {
                 await clearAllDB();
                 if(socket) socket.disconnect();
                 appScreen.classList.remove('active'); settingsView.classList.remove('active'); chatView.classList.remove('active'); authScreen.classList.remove('active');
-                document.getElementById('username').value = ''; document.getElementById('password').value = '';
+                document.getElementById('login-nick').value = ''; document.getElementById('login-pass').value = '';
                 fakeScreen.style.display = 'flex'; setTimeout(() => { fakeScreen.style.opacity = '1'; }, 50);
             }
         }

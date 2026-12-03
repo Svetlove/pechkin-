@@ -77,8 +77,8 @@
         .auth-toggle { text-align: center; margin-top: 15px; font-size: 14px; color: #708499; cursor: pointer; }
         .auth-toggle span { color: var(--fire1); font-weight: bold; }
         
-        .panic-group { margin-top: 15px; padding-top: 15px; border-top: 1px dashed #333; display: none; }
-        .panic-group.active { display: block; }
+        /* ИСПРАВЛЕНО: Panic Password теперь виден */
+        .panic-group { margin-top: 15px; padding-top: 15px; border-top: 1px dashed #333; }
         .panic-group label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ff4444; cursor: pointer; margin-bottom: 10px; }
 
         /* КОНТАКТЫ */
@@ -150,7 +150,6 @@
         .settings-label { color: #fff; font-size: 15px; font-weight: 500; }
         .settings-desc { font-size: 12px; color: #708499; margin-top: 2px; }
         
-        /* Переключатель (Toggle) */
         .switch { position: relative; display: inline-block; width: 50px; height: 28px; }
         .switch input { opacity: 0; width: 0; height: 0; }
         .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: .4s; border-radius: 34px; }
@@ -158,6 +157,7 @@
         input:checked + .slider { background-color: #31a24c; }
         input:checked + .slider:before { transform: translateX(22px); }
 
+        .settings-btn { width: 100%; padding: 15px; background-color: var(--app-header); border: none; border-radius: 10px; color: #fff; font-size: 16px; text-align: center; margin-top: 10px; cursor: pointer; font-weight: 500; }
         .btn-burn { width: 100%; padding: 15px; background-color: #3b1c1c; border: none; border-radius: 10px; color: #ff4444; font-size: 16px; text-align: center; margin-top: 30px; cursor: pointer; font-weight: bold; }
 
         /* ЗВОНКИ */
@@ -231,17 +231,16 @@
                 <div class="auth-title">Создать аккаунт</div>
                 <div class="input-group">
                     <input type="text" id="reg-nick" placeholder="Придумайте ник" maxlength="15">
-                    <div class="input-hint">Только маленькие латинские буквы, цифры и _</div>
+                    <div class="input-hint">Только строчные латинские буквы, цифры и _</div>
                 </div>
                 <div class="input-group">
                     <input type="text" id="reg-pass" placeholder="Придумайте пароль"> 
-                    <!-- type="text" чтобы не блюрилось (видно что вводим) -->
                 </div>
                 <div class="input-group">
                     <input type="text" id="reg-pass-confirm" placeholder="Повторите пароль">
                 </div>
                 
-                <div class="panic-group" id="panic-group">
+                <div class="panic-group">
                     <label>
                         <input type="checkbox" id="panic-checkbox" onchange="togglePanicField()"> 
                         Добавить Panic-пароль (Сжигает всё)
@@ -432,18 +431,21 @@
         }
         function stopRingtone() { if (ringtoneInterval) { clearInterval(ringtoneInterval); ringtoneInterval = null; } }
 
-        // БАЗА ДАННЫХ
+        // ИСПРАВЛЕНО: БАЗА ДАННЫХ (Версия 7, убран autoIncrement для строкового msgId)
         let db;
-        const request = indexedDB.open("PechkinDB", 6); // Версия увеличена, т.к. новая логика
+        const request = indexedDB.open("PechkinDB", 7); // Версия увеличена, чтобы сбросить старые баги
         
         request.onupgradeneeded = function(event) {
             db = event.target.result;
             if (!db.objectStoreNames.contains('vault')) db.createObjectStore('vault', { keyPath: 'id' });
             if (!db.objectStoreNames.contains('chats')) db.createObjectStore('chats', { keyPath: 'id' });
-            if (!db.objectStoreNames.contains('history')) {
-                const historyStore = db.createObjectStore('history', { keyPath: 'msgId', autoIncrement: true });
-                historyStore.createIndex('chatId', 'chatId', { unique: false });
+            
+            // Принудительно удаляем старую таблицу с ошибкой и создаем новую
+            if (db.objectStoreNames.contains('history')) {
+                db.deleteObjectStore('history');
             }
+            const historyStore = db.createObjectStore('history', { keyPath: 'msgId' });
+            historyStore.createIndex('chatId', 'chatId', { unique: false });
         };
         request.onsuccess = function(event) { db = event.target.result; checkSession(); };
         request.onerror = function(event) { console.error("Ошибка IndexedDB:", event.target.error); };
@@ -507,6 +509,17 @@
             return `hsl(${hash % 360}, 50%, 40%)`;
         }
 
+        function formatDate(timestamp) {
+            const d = new Date(timestamp);
+            const today = new Date();
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            
+            if (d.toDateString() === today.toDateString()) return "Сегодня";
+            if (d.toDateString() === yesterday.toDateString()) return "Вчера";
+            return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+        }
+
         // UI
         const fakeScreen = document.getElementById('fake-screen');
         const authScreen = document.getElementById('auth-screen');
@@ -556,7 +569,6 @@
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || "Ошибка входа");
 
-                // ЕСЛИ СРАБОТАЛ PANIC ПАРОЛЬ
                 if (data.panic) {
                     await clearAllDB();
                     document.body.innerHTML = `
@@ -567,7 +579,7 @@
                             <p style="color:#708499; margin-top:10px;">Аккаунт и вся переписка стерты без следов.</p>
                         </div>
                     `;
-                    return; // Останавливаем скрипт
+                    return;
                 }
 
                 currentUserSettings = data.user || { rejectCalls: false, blockedUsers: [] };
@@ -883,7 +895,7 @@
 
             const msgData = {
                 to: currentChatUser, from: currentUser, text: text, type: 'text',
-                timestamp: Date.now(), msgId: Date.now().toString() + Math.random(),
+                timestamp: Date.now(), msgId: Date.now().toString() + Math.random(), // Строковый ID теперь работает корректно
                 reply: replyToMsg ? { from: replyToMsg.from, text: replyToMsg.text } : null
             };
 

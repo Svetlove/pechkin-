@@ -8,9 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#17212b">
     
-    <!-- Иконка для iPhone (PWA) -->
     <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23111111'/><circle cx='50' cy='50' r='30' fill='%23ff8c00'/><path d='M50 20 Q70 50 50 80 Q30 50 50 20' fill='%23ff4500'/></svg>">
-
     <script src="/socket.io/socket.io.js"></script>
     
     <style>
@@ -21,30 +19,45 @@
         }
         
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-        body { background-color: var(--bg); color: var(--text); font-family: -apple-system, sans-serif; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; position: fixed; width: 100%; }
+        body { background-color: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; position: fixed; width: 100%; }
 
-        /* МОДАЛЬНЫЕ ОКНА И МЕНЮ */
-        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; display: none; justify-content: center; align-items: flex-end; }
+        /* ИКОНКИ SVG */
+        .icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .icon-sm { width: 18px; height: 18px; }
+        .icon-lg { width: 32px; height: 32px; }
+
+        /* МОДАЛЬНЫЕ ОКНА */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1000; display: none; justify-content: center; align-items: flex-end; backdrop-filter: blur(3px); }
         .modal-overlay.active { display: flex; }
-        .bottom-sheet { width: 100%; background: var(--app-header); border-radius: 20px 20px 0 0; padding: 20px; padding-bottom: calc(20px + var(--safe-bottom)); transform: translateY(100%); transition: transform 0.3s; }
+        .bottom-sheet { width: 100%; background: var(--app-header); border-radius: 20px 20px 0 0; padding: 20px; padding-bottom: calc(20px + var(--safe-bottom)); transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
         .modal-overlay.active .bottom-sheet { transform: translateY(0); }
-        .sheet-btn { width: 100%; padding: 15px; background: transparent; border: none; border-bottom: 1px solid #2a3947; color: #fff; font-size: 16px; text-align: left; display: flex; align-items: center; gap: 15px; }
+        .sheet-btn { width: 100%; padding: 15px; background: transparent; border: none; border-bottom: 1px solid #2a3947; color: #fff; font-size: 16px; text-align: left; display: flex; align-items: center; gap: 15px; cursor: pointer; }
         .sheet-btn:last-child { border-bottom: none; }
-        .sheet-btn.danger { color: #ff4444; }
+        .sheet-btn.danger { color: #E53935; }
 
         /* ФЕЙКОВЫЙ ЭКРАН */
         #fake-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: absolute; top: 0; left: 0; width: 100%; height: 100%; transition: opacity 0.8s ease; background: radial-gradient(circle at center, #1a1a1a 0%, #050505 100%); z-index: 100; }
         .oven-window { width: 260px; height: 180px; background: #000; border: 12px solid #222; border-bottom: 20px solid #111; border-radius: 15px; position: relative; overflow: hidden; box-shadow: 0 0 80px rgba(255, 69, 0, 0.4), inset 0 0 20px rgba(0,0,0,0.8); }
         .fire { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); width: 150px; height: 150px; background: radial-gradient(ellipse at bottom, #ffcc00 0%, #ff8c00 40%, #ff0000 80%, transparent 100%); border-radius: 50% 50% 20% 20%; animation: burn 2s infinite alternate; filter: blur(8px); }
+        .ember { position: absolute; bottom: 0; width: 4px; height: 4px; background: #ff8c00; border-radius: 50%; animation: fly 1s infinite linear; opacity: 0; }
         @keyframes burn { 0% { transform: translateX(-50%) scale(1) rotate(-2deg); opacity: 0.8; } 100% { transform: translateX(-50%) scale(1.1) rotate(2deg); opacity: 1; } }
-        #secretBtn { position: absolute; bottom: 0; right: 0; width: 30px; height: 30px; opacity: 0.01; z-index: 101; cursor: pointer; }
+        @keyframes fly { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-100px) scale(0); opacity: 0; } }
+        
+        .digital-panel { margin-top: 50px; display: flex; gap: 30px; background: rgba(0,0,0,0.6); padding: 15px 30px; border-radius: 10px; border: 1px solid #333; font-family: 'Courier New', monospace; box-shadow: inset 0 0 15px rgba(0,255,0,0.05); }
+        .digital-stat { text-align: center; }
+        .digital-label { font-size: 10px; color: #666; letter-spacing: 2px; margin-bottom: 5px; }
+        .digital-value { font-size: 24px; color: #00ff00; text-shadow: 0 0 10px rgba(0,255,0,0.5); font-weight: bold; }
+        .digital-value.warn { color: #ff8c00; text-shadow: 0 0 10px rgba(255,140,0,0.5); }
+        #secretBtn { position: absolute; bottom: 0; right: 0; width: 40px; height: 40px; opacity: 0.01; z-index: 101; cursor: pointer; }
 
         /* АВТОРИЗАЦИЯ */
         #auth-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; opacity: 0; transition: opacity 0.3s; z-index: 90; overflow-y: auto; }
         #auth-screen.active { display: flex; opacity: 1; }
-        .auth-box { width: 100%; max-width: 320px; background: var(--app-header); padding: 25px; border-radius: 15px; }
-        .input-group input { width: 100%; padding: 12px 15px; background-color: var(--app-msg-in); border: 1px solid #2b5278; border-radius: 8px; color: #fff; font-size: 15px; outline: none; margin-bottom: 10px; }
-        .btn-main { width: 100%; padding: 14px; background-color: var(--app-msg-out); color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .auth-box { width: 100%; max-width: 320px; background: var(--app-header); padding: 25px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .input-group input { width: 100%; padding: 12px 15px; background-color: var(--app-msg-in); border: 1px solid #2b5278; border-radius: 8px; color: #fff; font-size: 15px; outline: none; margin-bottom: 10px; transition: border 0.2s; }
+        .input-group input:focus { border-color: var(--fire1); }
+        .btn-main { width: 100%; padding: 14px; background-color: var(--app-msg-out); color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-main:active { background-color: #1e3e5c; }
         .auth-toggle { text-align: center; margin-top: 15px; font-size: 14px; color: #708499; cursor: pointer; }
 
         /* КОНТАКТЫ */
@@ -52,14 +65,17 @@
         #app-screen.active { display: flex; }
         .app-header { height: calc(60px + var(--safe-top)); padding-top: var(--safe-top); background-color: var(--app-header); display: flex; align-items: center; justify-content: space-between; padding: 0 15px; border-bottom: 1px solid #101921; flex-shrink: 0; }
         .header-title { color: #fff; font-weight: bold; font-size: 18px; }
-        .header-btn { background: none; border: none; color: #708499; font-size: 20px; cursor: pointer; padding: 5px; }
+        .header-btn { background: none; border: none; color: #708499; cursor: pointer; padding: 5px; display: flex; justify-content: center; align-items: center; }
+        .header-btn:active { color: var(--fire1); }
         
-        .search-bar { padding: 10px; background: var(--app-header); border-bottom: 1px solid #101921; }
-        .search-bar input { width: 100%; padding: 10px; border-radius: 10px; border: none; background: var(--app-msg-in); color: #fff; outline: none; }
+        .search-bar { padding: 10px 15px; background: var(--app-header); border-bottom: 1px solid #101921; display: flex; align-items: center; gap: 10px; }
+        .search-bar svg { color: #708499; }
+        .search-bar input { flex: 1; padding: 8px 12px; border-radius: 10px; border: none; background: var(--app-msg-in); color: #fff; outline: none; }
 
         .contacts-list { flex: 1; overflow-y: auto; padding: 10px; padding-bottom: var(--safe-bottom); }
-        .contact-item { display: flex; align-items: center; padding: 12px 15px; border-radius: 10px; margin-bottom: 5px; cursor: pointer; position: relative; }
-        .contact-item.pinned { background-color: rgba(43, 82, 120, 0.2); }
+        .contact-item { display: flex; align-items: center; padding: 12px 15px; border-radius: 10px; margin-bottom: 5px; cursor: pointer; position: relative; transition: background 0.2s; }
+        .contact-item:active { background: var(--app-header); }
+        .contact-item.pinned { background-color: rgba(43, 82, 120, 0.15); }
         
         .contact-avatar { width: 50px; height: 50px; background: #2b5278; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-weight: bold; margin-right: 15px; position: relative; flex-shrink: 0; font-size: 20px; background-size: cover; background-position: center; }
         .online-dot { position: absolute; bottom: 0; right: 0; width: 14px; height: 14px; background-color: #31a24c; border: 2px solid var(--app-bg); border-radius: 50%; display: none; }
@@ -72,42 +88,55 @@
         .contact-msg-row { display: flex; justify-content: space-between; align-items: center; }
         .contact-msg { color: #708499; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
         .unread-badge { background-color: #E53935; color: #fff; border-radius: 50%; min-width: 20px; height: 20px; display: flex; justify-content: center; align-items: center; font-size: 12px; font-weight: bold; margin-left: 10px; padding: 0 5px; }
-        .icon-small { font-size: 12px; color: #708499; margin-left: 5px; }
 
         /* ЧАТ */
-        #chat-view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 20; transform: translateX(100%); transition: transform 0.3s; }
+        #chat-view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 20; transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
         #chat-view.active { display: flex; transform: translateX(0); }
         .chat-header-info { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; }
-        .chat-typing { font-size: 12px; color: var(--fire1); height: 15px; display: none; }
+        .chat-typing { font-size: 12px; color: #708499; height: 15px; display: none; }
         .chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 8px; position: relative; }
         
         .msg-bubble { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 15px; line-height: 1.4; word-wrap: break-word; position: relative; display: flex; flex-direction: column; }
         .msg-in { background-color: var(--app-msg-in); color: #fff; align-self: flex-start; border-bottom-left-radius: 4px; }
         .msg-out { background-color: var(--app-msg-out); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
         .msg-text { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
-        .msg-time { font-size: 11px; color: #708499; white-space: nowrap; display: flex; align-items: center; }
-        .msg-tick { font-size: 14px; margin-left: 4px; color: #708499; }
+        .msg-time { font-size: 11px; color: #708499; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+        .msg-tick { font-size: 14px; color: #708499; }
         .msg-tick.read { color: #64b5f6; }
         .msg-edited { font-size: 10px; color: #aaa; margin-left: 4px; }
+        .msg-audio { width: 100%; min-width: 200px; margin-top: 5px; outline: none; }
+
+        /* Запись голоса */
+        #recording-ui { display: none; flex: 1; align-items: center; gap: 10px; padding: 0 10px; }
+        .record-dot { width: 12px; height: 12px; background: #E53935; border-radius: 50%; animation: blink 1s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+        .record-time { color: #fff; font-size: 16px; font-variant-numeric: tabular-nums; }
+        .record-cancel { background: none; border: none; color: #E53935; font-size: 14px; cursor: pointer; margin-left: auto; }
 
         /* Панель эмодзи */
         .emoji-panel { display: none; height: 250px; overflow-y: auto; background: var(--app-header); border-top: 1px solid #101921; padding: 10px; flex-wrap: wrap; gap: 10px; justify-content: center; }
         .emoji-panel.active { display: flex; }
         .emoji-btn { font-size: 24px; background: none; border: none; cursor: pointer; }
+        .emoji-btn:active { transform: scale(1.2); }
 
-        .chat-input-area { display: flex; padding: 10px; padding-bottom: calc(10px + var(--safe-bottom)); background-color: var(--app-header); border-top: 1px solid #101921; align-items: center; gap: 8px; position: relative; }
+        .chat-input-area { display: flex; padding: 10px; padding-bottom: calc(10px + var(--safe-bottom)); background-color: var(--app-header); border-top: 1px solid #101921; align-items: center; gap: 8px; }
         .chat-input-area input[type="text"] { flex: 1; padding: 12px 15px; border-radius: 20px; border: none; background-color: var(--app-msg-in); color: #fff; font-size: 15px; outline: none; }
-        .chat-input-area button { width: 45px; height: 45px; border-radius: 50%; border: none; background-color: transparent; color: #708499; font-size: 22px; cursor: pointer; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
+        .chat-input-area button { width: 40px; height: 40px; border-radius: 50%; border: none; background-color: transparent; color: #708499; cursor: pointer; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
+        .chat-input-area button:active { color: var(--fire1); }
         .btn-send { color: var(--app-msg-out) !important; }
-        
-        /* Настройки */
-        #settings-view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 30; padding: 20px; overflow-y: auto; }
+        .btn-send svg { fill: var(--app-msg-out); stroke: none; }
+        #mic-btn.recording { color: #E53935 !important; }
+
+        /* НАСТРОЙКИ */
+        #settings-view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--app-bg); display: none; flex-direction: column; z-index: 30; padding: 20px; overflow-y: auto; padding-bottom: calc(20px + var(--safe-bottom)); }
         #settings-view.active { display: flex; }
         .settings-profile { display: flex; flex-direction: column; align-items: center; margin-bottom: 30px; }
-        .settings-avatar { width: 100px; height: 100px; background: #2b5278; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-size: 40px; font-weight: bold; margin-bottom: 15px; background-size: cover; background-position: center; position: relative; cursor: pointer; }
-        .settings-avatar::after { content: '📷'; position: absolute; bottom: 0; right: 0; background: var(--app-header); padding: 5px; border-radius: 50%; font-size: 16px; }
+        .settings-avatar { width: 100px; height: 100px; background: #2b5278; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-size: 40px; font-weight: bold; margin-bottom: 15px; background-size: cover; background-position: center; position: relative; cursor: pointer; border: 2px solid #2b5278; }
+        .settings-avatar::after { content: ''; position: absolute; bottom: 0; right: 0; background: var(--app-header); width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--app-bg); display: flex; justify-content: center; align-items: center; background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23ff8c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>'); background-size: 16px; background-repeat: no-repeat; background-position: center; }
+        
         .settings-group { background: var(--app-header); border-radius: 10px; margin-bottom: 15px; }
         .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px solid #101921; }
+        .settings-row:last-child { border-bottom: none; }
         .switch { position: relative; display: inline-block; width: 50px; height: 28px; }
         .switch input { opacity: 0; width: 0; height: 0; }
         .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: .4s; border-radius: 34px; }
@@ -115,17 +144,18 @@
         input:checked + .slider { background-color: #31a24c; }
         input:checked + .slider:before { transform: translateX(22px); }
 
-        /* Звонки */
+        /* ЗВОНКИ */
         .call-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(14, 22, 33, 0.98); z-index: 999; display: none; flex-direction: column; align-items: center; justify-content: center; }
         .call-overlay.active { display: flex; }
         .call-avatar { width: 100px; height: 100px; background: #2b5278; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #fff; font-size: 40px; font-weight: bold; margin-bottom: 20px; background-size: cover; background-position: center; }
         .call-name { color: #fff; font-size: 28px; font-weight: bold; margin-bottom: 10px; }
-        .call-timer { color: #31a24c; font-size: 24px; font-weight: bold; margin-bottom: 40px; }
+        .call-timer { color: #31a24c; font-size: 24px; font-weight: bold; margin-bottom: 40px; font-variant-numeric: tabular-nums; }
         #remoteVideo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: none; }
-        #localVideo { position: absolute; top: 20px; right: 20px; width: 100px; height: 150px; object-fit: cover; background: #000; border-radius: 10px; z-index: 2; border: 2px solid #333; display: none; transform: scaleX(-1); }
-        .call-ui { z-index: 10; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; justify-content: flex-end; padding-bottom: 50px; }
+        #localVideo { position: absolute; top: calc(20px + var(--safe-top)); right: 20px; width: 100px; height: 150px; object-fit: cover; background: #000; border-radius: 10px; z-index: 2; border: 2px solid #333; display: none; box-shadow: 0 4px 10px rgba(0,0,0,0.5); transform: scaleX(-1); }
+        
+        .call-ui { z-index: 10; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; justify-content: flex-end; padding-bottom: 50px; background: linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, transparent 20%, transparent 80%, rgba(0,0,0,0.8) 100%); }
         .call-actions { display: flex; gap: 20px; z-index: 10; }
-        .call-btn { width: 65px; height: 65px; border-radius: 50%; border: none; font-size: 26px; display: flex; justify-content: center; align-items: center; cursor: pointer; color: white; }
+        .call-btn { width: 65px; height: 65px; border-radius: 50%; border: none; display: flex; justify-content: center; align-items: center; cursor: pointer; color: white; }
         .btn-call-accept { background-color: #31a24c; } .btn-call-decline { background-color: #E53935; }
         .btn-call-mute { background-color: #2b5278; } .btn-call-mute.muted { background-color: #E53935; }
     </style>
@@ -133,18 +163,34 @@
 <body>
     <audio id="remoteAudio" autoplay playsinline></audio>
 
-    <!-- Меню (Bottom Sheet) -->
-    <div class="modal-overlay" id="action-menu">
-        <div class="bottom-sheet" id="action-menu-content"></div>
+    <!-- Меню действий -->
+    <div class="modal-overlay" id="action-menu" onclick="closeMenu(event)">
+        <div class="bottom-sheet" id="action-menu-content" onclick="event.stopPropagation()"></div>
     </div>
 
-    <!-- Фейк-экран -->
+    <!-- 1. ФЕЙКОВЫЙ ЭКРАН -->
     <div id="fake-screen">
-        <div class="oven-window"><div class="fire"></div></div>
+        <div class="oven-window">
+            <div class="fire"></div>
+            <div class="ember" style="left: 20%; animation-delay: 0.1s;"></div>
+            <div class="ember" style="left: 40%; animation-delay: 0.5s;"></div>
+            <div class="ember" style="left: 60%; animation-delay: 0.3s;"></div>
+            <div class="ember" style="left: 80%; animation-delay: 0.7s;"></div>
+        </div>
+        <div class="digital-panel">
+            <div class="digital-stat">
+                <div class="digital-label">TEMP</div>
+                <div class="digital-value warn">850°C</div>
+            </div>
+            <div class="digital-stat">
+                <div class="digital-label">STATUS</div>
+                <div class="digital-value" style="font-size: 16px; padding-top: 5px;">NORMAL</div>
+            </div>
+        </div>
         <div id="secretBtn"></div>
     </div>
 
-    <!-- Авторизация -->
+    <!-- 2. АВТОРИЗАЦИЯ -->
     <div id="auth-screen">
         <div class="auth-box">
             <div id="login-form">
@@ -156,12 +202,12 @@
             </div>
             <div id="register-form" style="display:none;">
                 <h2 style="text-align:center; margin-bottom:20px;">Регистрация</h2>
-                <div class="input-group"><input type="text" id="reg-nick" placeholder="Ник (только латиница и _)"></div>
+                <div class="input-group"><input type="text" id="reg-nick" placeholder="Ник (только латиница)"></div>
                 <div class="input-group"><input type="password" id="reg-pass" placeholder="Пароль"></div>
                 <div class="input-group"><input type="password" id="reg-pass-confirm" placeholder="Повторите пароль"></div>
                 <div class="input-group" style="display:flex; gap:10px; align-items:center;">
                     <input type="checkbox" id="panic-checkbox" onchange="togglePanicField()"> 
-                    <label for="panic-checkbox" style="color:#ff4444; font-size:14px;">Panic-пароль (удаление)</label>
+                    <label for="panic-checkbox" style="color:#ff4444; font-size:14px;">Panic-пароль</label>
                 </div>
                 <div class="input-group" id="panic-input-box" style="display:none;"><input type="password" id="reg-panic" placeholder="Секретный код"></div>
                 <button class="btn-main" onclick="doRegister()" id="regBtn">Создать</button>
@@ -170,65 +216,95 @@
         </div>
     </div>
 
-    <!-- Контакты -->
+    <!-- 3. КОНТАКТЫ -->
     <div id="app-screen">
         <div class="app-header">
             <div class="header-title">Печкин</div>
-            <div>
-                <button class="header-btn" onclick="addContactPrompt()">➕</button>
-                <button class="header-btn" onclick="openSettings()">⚙️</button>
+            <div style="display:flex; gap:15px;">
+                <button class="header-btn" onclick="addContactPrompt()">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
+                <button class="header-btn" onclick="openSettings()">
+                    <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                </button>
             </div>
         </div>
         <div class="search-bar">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             <input type="text" id="search-input" placeholder="Поиск..." oninput="renderContacts()">
         </div>
         <div class="contacts-list" id="contactsList"></div>
     </div>
 
-    <!-- Чат -->
+    <!-- 4. ЧАТ -->
     <div id="chat-view">
         <div class="app-header">
-            <button class="header-btn" onclick="closeChat()">←</button>
+            <button class="header-btn" onclick="closeChat()">
+                <svg class="icon" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
             <div class="chat-header-info">
                 <div class="header-title" style="font-size: 16px;" id="chat-header-name">user</div>
-                <div class="chat-typing" id="chat-typing" style="font-size:11px; color:#708499;">Был(а) недавно</div>
+                <div class="chat-typing" id="chat-typing">Был(а) недавно</div>
             </div>
-            <div style="display: flex;">
-                <button class="header-btn" onclick="startCall()">📞</button>
-                <button class="header-btn" onclick="blockCurrentUser()" style="color:#E53935;">🚫</button>
-                <button class="header-btn" onclick="deleteChat()">🗑️</button>
+            <div style="display: flex; gap: 10px;">
+                <button class="header-btn" onclick="startCall()">
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                </button>
+                <button class="header-btn" onclick="deleteChat()">
+                    <svg class="icon" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                </button>
             </div>
         </div>
         
         <div class="chat-messages" id="chatMessages">
-            <div id="scroll-bottom-btn" style="position:absolute; bottom:20px; right:20px; display:none;" onclick="scrollToBottom()">⬇</div>
+            <div id="scroll-bottom-btn" style="position:absolute; bottom:20px; right:20px; display:none; background:var(--app-header); width:45px; height:45px; border-radius:50%; justify-content:center; align-items:center; color:var(--fire1); cursor:pointer;" onclick="scrollToBottom()">
+                <svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+            </div>
         </div>
         
-        <div class="reply-preview" id="reply-preview" style="display:none; padding:10px; background:var(--app-header);">
+        <div class="reply-preview" id="reply-preview" style="display:none; padding:10px; background:var(--app-header); border-top:1px solid #101921;">
             <div style="flex:1; border-left:3px solid var(--fire1); padding-left:10px;">
                 <div id="reply-name" style="font-size:12px; color:var(--fire1);"></div>
                 <div id="reply-text" style="font-size:14px; color:#ccc;"></div>
             </div>
-            <button onclick="cancelReply()" style="background:none; border:none; color:#fff; font-size:20px;">✖</button>
+            <button onclick="cancelReply()" style="background:none; border:none; color:#708499; cursor:pointer;">
+                <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
         </div>
 
-        <!-- Панель эмодзи -->
         <div class="emoji-panel" id="emoji-panel"></div>
 
-        <div class="chat-input-area">
+        <div class="chat-input-area" id="chat-input-area">
             <input type="file" id="fileInput" style="display: none;" onchange="handleFileSelect(event)">
-            <button onclick="document.getElementById('fileInput').click()">📎</button>
-            <button onclick="toggleEmoji()">😊</button>
+            <button onclick="document.getElementById('fileInput').click()">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+            </button>
+            <button onclick="toggleEmoji()">
+                <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
+            </button>
             <input type="text" placeholder="Сообщение..." id="msgInput" onkeydown="handleEnter(event)" oninput="handleTyping()">
-            <button class="btn-send" onclick="sendMessage()">➤</button>
-            <button id="mic-btn" onclick="toggleVoiceRecord()" style="display:block;">🎤</button>
+            
+            <div id="recording-ui">
+                <div class="record-dot"></div>
+                <div class="record-time" id="record-time">00:00</div>
+                <button class="record-cancel" onclick="cancelRecording()">Отмена</button>
+            </div>
+
+            <button class="btn-send" onclick="sendMessage()" id="send-btn">
+                <svg class="icon" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+            </button>
+            <button id="mic-btn" onclick="toggleVoiceRecord()">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+            </button>
         </div>
     </div>
 
-    <!-- Настройки -->
+    <!-- 5. НАСТРОЙКИ -->
     <div id="settings-view">
         <div class="app-header" style="background: none; border: none; padding: 0; margin-bottom: 20px;">
-            <button class="header-btn" onclick="closeSettings()">← Назад</button>
+            <button class="header-btn" onclick="closeSettings()">
+                <svg class="icon" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
         </div>
         <div class="settings-profile">
             <input type="file" id="avatar-upload" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)">
@@ -238,7 +314,7 @@
         
         <div class="settings-group">
             <div class="settings-row">
-                <div><div style="color:#fff;">🔕 Не беспокоить</div><div style="font-size:12px; color:#708499;">Запретить звонки</div></div>
+                <div><div style="color:#fff;">🔕 Не беспокоить</div><div style="font-size:12px; color:#708499;">Запретить входящие звонки</div></div>
                 <label class="switch"><input type="checkbox" id="reject-calls-toggle" onchange="toggleRejectCalls()"><span class="slider"></span></label>
             </div>
             <div class="settings-row">
@@ -255,13 +331,17 @@
         <button class="btn-main" onclick="burnEverything()" style="background:#3b1c1c; color:#ff4444;">🔥 ВСЁ В ТОПКУ</button>
     </div>
 
-    <!-- Звонки -->
+    <!-- 6. ЗВОНКИ -->
     <div class="call-overlay" id="incoming-call-screen">
         <div class="call-avatar" id="incoming-avatar"></div>
         <div class="call-name" id="incoming-name"></div>
         <div class="call-actions" style="margin-top:50px;">
-            <button class="call-btn btn-call-decline" onclick="declineCall()">✖</button>
-            <button class="call-btn btn-call-accept" onclick="acceptCall()">📞</button>
+            <button class="call-btn btn-call-decline" onclick="declineCall()">
+                <svg class="icon icon-lg" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <button class="call-btn btn-call-accept" onclick="acceptCall()">
+                <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+            </button>
         </div>
     </div>
 
@@ -274,10 +354,18 @@
                 <div class="call-timer" id="call-timer">Вызов...</div>
             </div>
             <div class="call-actions">
-                <button class="call-btn btn-call-mute" id="speaker-btn" onclick="toggleSpeaker()">🔊</button>
-                <button class="call-btn btn-call-mute" id="mute-btn" onclick="toggleMute()">🎤</button>
-                <button class="call-btn btn-call-mute" id="cam-btn" onclick="toggleCam()">📹</button>
-                <button class="call-btn btn-call-decline" onclick="endCall()">✖</button>
+                <button class="call-btn btn-call-mute" id="speaker-btn" onclick="toggleSpeaker()">
+                    <svg class="icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                </button>
+                <button class="call-btn btn-call-mute" id="mute-btn" onclick="toggleMute()">
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                </button>
+                <button class="call-btn btn-call-mute" id="cam-btn" onclick="toggleCam()">
+                    <svg class="icon" viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+                </button>
+                <button class="call-btn btn-call-decline" onclick="endCall()">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
             </div>
         </div>
     </div>
@@ -292,7 +380,7 @@
         let currentChatUser = null;
         let localContacts = [];
         let onlineUsers = []; 
-        let userStatuses = {}; // nick -> { status, lastSeen }
+        let userStatuses = {};
         let unreadCounts = {};
         let incomingFile = { chunks: [], meta: null };
         let replyToMsg = null;
@@ -303,10 +391,12 @@
         let iceCandidatesQueue = [];
         const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
-        // Голосовые сообщения
+        // Голосовые
         let mediaRecorder = null;
         let audioChunks = [];
         let isRecording = false;
+        let recordStartTime = 0;
+        let recordTimerInterval = null;
 
         // Звуки
         let audioCtx = null;
@@ -340,9 +430,9 @@
         }
         function stopRingtone() { if (ringtoneInterval) { clearInterval(ringtoneInterval); ringtoneInterval = null; } }
 
-        // БАЗА ДАННЫХ (Версия 9)
+        // БАЗА ДАННЫХ (Версия 10)
         let db;
-        const request = indexedDB.open("PechkinDB", 9); 
+        const request = indexedDB.open("PechkinDB", 10); 
         request.onupgradeneeded = function(event) {
             db = event.target.result;
             if (!db.objectStoreNames.contains('vault')) db.createObjectStore('vault', { keyPath: 'id' });
@@ -410,13 +500,11 @@
 
         function formatLastSeen(timestamp) {
             if (!timestamp) return "Был(а) давно";
-            const d = new Date(timestamp);
-            const today = new Date();
+            const d = new Date(timestamp); const today = new Date();
             if (d.toDateString() === today.toDateString()) return `Был(а) в ${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
             return `Был(а) ${d.getDate()}.${(d.getMonth()+1).toString().padStart(2,'0')}`;
         }
 
-        // UI
         const fakeScreen = document.getElementById('fake-screen');
         const authScreen = document.getElementById('auth-screen');
         const appScreen = document.getElementById('app-screen');
@@ -498,7 +586,6 @@
             authScreen.classList.remove('active'); appScreen.classList.add('active');
             document.getElementById('settings-nick').innerText = nick;
             
-            // Загрузка аватарки
             const myAvatar = await getFromDB('vault', 'my_avatar');
             if (myAvatar) {
                 document.getElementById('settings-avatar').style.backgroundImage = `url(${myAvatar})`;
@@ -534,7 +621,7 @@
 
             socket.on('typing', (data) => {
                 if (currentChatUser === data.from) {
-                    const el = document.getElementById('chat-typing'); el.style.display = 'block'; el.innerText = 'печатает...';
+                    const el = document.getElementById('chat-typing'); el.style.display = 'block'; el.innerText = 'печатает...'; el.style.color = 'var(--fire1)';
                     clearTimeout(window.typingTimer); window.typingTimer = setTimeout(() => { el.style.display = 'none'; updateChatHeaderStatus(); }, 2500);
                 }
             });
@@ -585,9 +672,9 @@
                     div.className = 'msg-bubble msg-in';
                     
                     if (incomingFile.meta.filetype.startsWith('audio/')) {
-                        div.innerHTML = `<audio controls src="${url}" style="max-width:100%;"></audio>`;
+                        div.innerHTML = `<audio class="msg-audio" controls src="${url}"></audio>`;
                     } else {
-                        div.innerHTML = `<a href="${url}" download="${incomingFile.meta.filename}" style="color: #64b5f6; text-decoration: underline;">📄 Скачать: ${incomingFile.meta.filename}</a>`;
+                        div.innerHTML = `<div class="msg-text"><a href="${url}" download="${incomingFile.meta.filename}" style="color: #64b5f6; text-decoration: underline;">📄 Скачать: ${incomingFile.meta.filename}</a></div>`;
                     }
                     
                     container.appendChild(div); container.scrollTop = container.scrollHeight;
@@ -660,7 +747,6 @@
             const query = document.getElementById('search-input').value.toLowerCase();
             list.innerHTML = '';
             
-            // Сортировка: закрепленные -> по дате добавления
             localContacts.sort((a,b) => {
                 if (a.pinned && !b.pinned) return -1;
                 if (!a.pinned && b.pinned) return 1;
@@ -686,7 +772,6 @@
                 div.className = `contact-item ${c.pinned ? 'pinned' : ''}`;
                 div.onclick = () => openChat(c.id);
                 
-                // Долгое нажатие для меню (Pin/Mute/Delete)
                 let pressTimer;
                 div.addEventListener('touchstart', (e) => { pressTimer = setTimeout(() => showContactMenu(c, e), 600); }, {passive: true});
                 div.addEventListener('touchend', () => clearTimeout(pressTimer));
@@ -704,7 +789,7 @@
                         <div class="contact-name-row">
                             <div class="contact-name">
                                 ${c.pinned ? '📌' : ''} ${c.id} 
-                                ${c.muted ? '<span class="icon-small">🔇</span>' : ''}
+                                ${c.muted ? '<svg class="icon icon-sm" style="color:#708499;" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>' : ''}
                             </div>
                             <div class="contact-time">${lastMsgTime}</div>
                         </div>
@@ -767,11 +852,6 @@
             unreadCounts[nickname] = 0; renderContacts(); 
             
             if (socket) { socket.emit('mark_read', { to: nickname }); socket.emit('get_status', nickname); }
-            
-            const chat = await getFromDB('chats', nickname);
-            if (chat && chat.avatar) {
-                // Можно обновить аватарку в шапке, если нужно
-            }
             updateChatHeaderStatus();
 
             try {
@@ -849,9 +929,13 @@
                 let editedHtml = msg.edited ? `<span class="msg-edited">(изм.)</span>` : '';
 
                 let contentHtml = '';
-                if (msg.type === 'voice') contentHtml = `<div style="font-size:30px;">🎤 Голосовое сообщение</div>`;
-                else if (msg.type === 'file') contentHtml = `<div style="color:#64b5f6;">📄 ${msg.text}</div>`;
-                else contentHtml = `<span>${msg.text}</span>`;
+                if (msg.type === 'voice') {
+                    contentHtml = `<div style="display:flex; align-items:center; gap:10px;"><svg class="icon" style="color:var(--fire1);" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg> <span>Голосовое сообщение</span></div>`;
+                } else if (msg.type === 'file') {
+                    contentHtml = `<div style="color:#64b5f6;">📄 ${msg.text}</div>`;
+                } else {
+                    contentHtml = `<span>${msg.text}</span>`;
+                }
 
                 div.innerHTML = `
                     ${quoteHtml}
@@ -861,7 +945,6 @@
                     </div>
                 `;
 
-                // Свайп и долгое нажатие
                 if (!isMe) {
                     let startX = 0;
                     div.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, {passive: true});
@@ -888,7 +971,9 @@
             overlay.classList.add('active');
         }
 
-        function closeMenu() { document.getElementById('action-menu').classList.remove('active'); }
+        function closeMenu(event) { 
+            if (!event || event.target.id === 'action-menu') document.getElementById('action-menu').classList.remove('active'); 
+        }
 
         async function deleteMsg(msgId) {
             closeMenu();
@@ -925,30 +1010,60 @@
 
         // ================= ГОЛОСОВЫЕ =================
         async function toggleVoiceRecord() {
-            if (isRecording) { stopRecording(); return; }
+            if (isRecording) { stopAndSendRecording(); return; }
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                 mediaRecorder = new MediaRecorder(stream);
                 audioChunks = [];
-                mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
                 mediaRecorder.onstop = async () => {
-                    const blob = new Blob(audioChunks, { type: 'audio/webm' });
-                    sendFileBlob(blob, `voice_${Date.now()}.webm`);
+                    const mime = mediaRecorder.mimeType || 'audio/webm';
+                    const blob = new Blob(audioChunks, { type: mime });
+                    sendFileBlob(blob, `voice_${Date.now()}.${mime.includes('mp4') ? 'mp4' : 'webm'}`, true);
                     stream.getTracks().forEach(t => t.stop());
                 };
                 mediaRecorder.start();
                 isRecording = true;
-                document.getElementById('mic-btn').style.color = 'red';
+                recordStartTime = Date.now();
+                document.getElementById('mic-btn').classList.add('recording');
+                document.getElementById('send-btn').style.display = 'none';
+                document.getElementById('mic-btn').style.display = 'flex';
+                document.getElementById('recording-ui').style.display = 'flex';
+                document.getElementById('msgInput').style.display = 'none';
+                document.getElementById('msgInput').blur();
+                recordTimerInterval = setInterval(updateRecordTimer, 1000);
             } catch (e) { alert("Нет доступа к микрофону"); }
         }
-        function stopRecording() {
-            if (mediaRecorder) { mediaRecorder.stop(); isRecording = false; document.getElementById('mic-btn').style.color = '#708499'; }
+
+        function updateRecordTimer() {
+            const secs = Math.floor((Date.now() - recordStartTime) / 1000);
+            document.getElementById('record-time').innerText = `00:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function stopAndSendRecording() {
+            if (mediaRecorder) { mediaRecorder.stop(); }
+            isRecording = false;
+            clearInterval(recordTimerInterval);
+            document.getElementById('mic-btn').classList.remove('recording');
+            document.getElementById('recording-ui').style.display = 'none';
+            document.getElementById('msgInput').style.display = 'block';
+            document.getElementById('send-btn').style.display = 'flex';
+        }
+
+        function cancelRecording() {
+            if (mediaRecorder) { mediaRecorder.onstop = null; mediaRecorder.stop(); }
+            isRecording = false;
+            clearInterval(recordTimerInterval);
+            document.getElementById('mic-btn').classList.remove('recording');
+            document.getElementById('recording-ui').style.display = 'none';
+            document.getElementById('msgInput').style.display = 'block';
+            document.getElementById('send-btn').style.display = 'flex';
         }
 
         // ================= ФАЙЛЫ =================
-        function handleFileSelect(event) { const file = event.target.files[0]; if (file) sendFileBlob(file, file.name); event.target.value = ''; }
+        function handleFileSelect(event) { const file = event.target.files[0]; if (file) sendFileBlob(file, file.name, false); event.target.value = ''; }
 
-        function sendFileBlob(file, filename) {
+        function sendFileBlob(file, filename, isVoice = false) {
             if (file.size > 20 * 1024 * 1024) return alert("Максимум 20 МБ!");
             const reader = new FileReader();
             let offset = 0; const chunkSize = 64 * 1024;
@@ -960,7 +1075,7 @@
                 socket.emit('file_chunk', { to: currentChatUser, chunk: uint8.buffer, filename: filename, filetype: file.type, isLast: isLast });
                 if (!isLast) readSlice(offset);
                 else {
-                    const doneData = { to: currentChatUser, from: currentUser, text: filename, type: file.type.startsWith('audio/') ? 'voice' : 'file', timestamp: Date.now(), msgId: Date.now().toString() };
+                    const doneData = { to: currentChatUser, from: currentUser, text: filename, type: isVoice ? 'voice' : 'file', timestamp: Date.now(), msgId: Date.now().toString() };
                     saveToDB('history', null, { ...doneData, chatId: currentChatUser });
                     renderMessageUI(doneData, true); scrollToBottom();
                 }
